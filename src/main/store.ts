@@ -32,6 +32,7 @@ import { defaultClientFolder } from './task-folders';
 import { areaFolder, defaultArea, placeAreaFolders, withCoreArea } from '../shared/areas';
 import { slugify } from '../shared/slug';
 import { isReferenceOf, parseTaskReference } from '../shared/task-reference';
+import { BACKLOG_REFUSAL, childrenOf, CLIENT_REFUSAL, parentRefusal, withoutMissingParents } from '../shared/subtasks';
 
 export { slugify };
 
@@ -372,7 +373,19 @@ export class Store {
       taskSchema.parse(withProjectIds(JSON.parse(readFileSync(`${this.paths.tasksDir(companyId)}/${name}`, 'utf8')))),
     );
     const placed = tasks.some((task) => !task.subdomainId) ? this.placeTasksInDefaultArea(companyId, tasks) : tasks;
-    return placed.some((task) => task.number === undefined) ? this.numberOldTasks(companyId, placed) : placed;
+    return withoutMissingParents(placed.some((task) => task.number === undefined) ? this.numberOldTasks(companyId, placed) : placed);
+  }
+
+  /** Throws when a task cannot have this epic. The epic is looked for in every client, so one of another client gets its own message. */
+  private requireAllowedParent(child: Pick<Task, 'id' | 'companyId'>, parentId: string, clientTasks: Task[]): void {
+    const parent =
+      clientTasks.find((task) => task.id === parentId) ??
+      this.listCompanies()
+        .filter((company) => company.id !== child.companyId)
+        .flatMap((company) => this.listTasks(company.id))
+        .find((task) => task.id === parentId);
+    const refusal = parentRefusal(child, parent, clientTasks);
+    if (refusal) throw new Error(refusal);
   }
 
   private placeTasksInDefaultArea(companyId: string, tasks: Task[]): Task[] {
@@ -443,10 +456,12 @@ export class Store {
   createTask(input: NewTask, source?: TaskSource, status: TaskStatus = 'todo'): Task {
     const parsed = newTaskSchema.parse(input);
     const now = new Date().toISOString();
+    const id = randomUUID();
+    if (parsed.parentId) this.requireAllowedParent({ id, companyId: parsed.companyId }, parsed.parentId, this.listTasks(parsed.companyId));
     const draft: Task = {
       ...parsed,
       subdomainId: this.validAreaId(parsed.companyId, parsed.subdomainId),
-      id: randomUUID(),
+      id,
       description: parsed.description ?? '',
       note: '',
       checklist: (parsed.checklist ?? []).map((text) => ({ id: randomUUID(), text, done: false })),
@@ -472,8 +487,12 @@ export class Store {
     const change = taskPatchSchema.parse(patch);
     const subdomainId = 'subdomainId' in patch ? this.validAreaId(current.companyId, change.subdomainId) : current.subdomainId;
     const flag = 'flag' in change ? change.flag || undefined : current.flag;
-    const changed = withDoneDate(current, { ...current, ...change, flag, subdomainId, updatedAt: new Date().toISOString() });
-    const updated = change.rank === undefined ? withBacklogPlace(current, changed, this.listTasks(current.companyId)) : changed;
+    const parentId = 'parentId' in change ? change.parentId || undefined : current.parentId;
+    const clientTasks = this.listTasks(current.companyId);
+    if (parentId && parentId !== current.parentId) this.requireAllowedParent(current, parentId, clientTasks);
+    if (change.status === 'idea' && current.status !== 'idea' && childrenOf(taskId, clientTasks).length > 0) throw new Error(BACKLOG_REFUSAL);
+    const changed = withDoneDate(current, { ...current, ...change, flag, parentId, subdomainId, updatedAt: new Date().toISOString() });
+    const updated = change.rank === undefined ? withBacklogPlace(current, changed, clientTasks) : changed;
     const task = current.status === 'done' && updated.status !== 'done' && current.agentStatus === 'done' ? this.withReportCleared(updated) : updated;
     this.writeTask(task);
     return task;
@@ -496,6 +515,7 @@ export class Store {
     if (current.companyId === companyId) throw new Error('This task is already in this client.');
     const destination = this.requireActiveCompany(companyId);
     if (current.backlogPlan) throw new Error('A task that plans the backlog stays with its client.');
+    if (childrenOf(taskId, this.listTasks(current.companyId)).length > 0) throw new Error(CLIENT_REFUSAL);
     const planner = this.listTasks(current.companyId).find((task) => task.status !== 'done' && !task.archivedAt && task.backlogPlan?.items.some((item) => item.id === taskId));
     if (planner) throw new Error(`This item is part of the backlog plan #${planner.number ?? planner.title}, so it stays with its client.`);
     const arrived = this.listTasks(companyId);
@@ -510,6 +530,7 @@ export class Store {
       guide: carried.guide,
       companyId,
       subdomainId: this.defaultAreaId(companyId),
+      parentId: undefined,
       projectIds: [],
       draft: current.draft && { ...current.draft, areaChosen: false },
       rank: current.status === 'idea' ? Math.max(-1, ...ranks) + 1 : undefined,

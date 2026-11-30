@@ -21,6 +21,12 @@ describe('what changing the client of a task does', () => {
     expect(clientChangeMessage('move', { name: 'Globex' })).toContain('Move to Globex?');
     expect(clientChangeMessage('clone', { name: 'Globex' })).toContain('Create a copy in Globex?');
   });
+
+  it('says that a subtask leaves its epic', () => {
+    expect(clientChangeMessage('move', { name: 'Globex' }, true)).toContain('It leaves its epic.');
+    expect(clientChangeMessage('clone', { name: 'Globex' }, true)).toContain('The copy has no epic.');
+    expect(clientChangeMessage('move', { name: 'Globex' })).not.toContain('epic');
+  });
 });
 
 describe('the agent of a task in another client', () => {

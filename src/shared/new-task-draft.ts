@@ -20,6 +20,8 @@ export const newTaskDraftSchema = z.object({
   ideaId: z.string().optional(),
   /** The draft this form is saved as in the backlog, once it has one. */
   draftId: z.string().optional(),
+  /** The epic the task will be a subtask of. */
+  parentId: z.string().optional(),
   /** The key of the description suggestion of this form, kept with the draft. */
   suggestionKey: z.string().optional(),
 });

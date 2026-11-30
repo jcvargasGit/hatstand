@@ -1,4 +1,5 @@
 import type { Task, TaskGuide, TaskPatch } from '../shared/schemas';
+import { childrenOf, CLIENT_REFUSAL } from '../shared/subtasks';
 import { accountInClient, clientChangeOf, type ClientChange } from '../shared/task-client';
 import type { DataPaths } from './paths';
 import { listPlaybooks, startGuide } from './playbooks';
@@ -36,9 +37,13 @@ function cloneTask(store: Store, task: Task, companyId: string, carried: Carried
   return store.findTask(created.id);
 }
 
-/** Changes the client of a task: it moves when it was not started, and is copied to the other client when it was. */
+/**
+ * Changes the client of a task: it moves when it was not started, and is copied to the other client when it was.
+ * A subtask arrives without its epic, and an epic with subtasks stays where it is.
+ */
 export function changeTaskClient({ store, paths }: { store: Store; paths: DataPaths }, taskId: string, companyId: string): { task: Task; change: ClientChange } {
   const task = store.findTask(taskId);
+  if (childrenOf(taskId, store.listTasks(task.companyId)).length > 0) throw new Error(CLIENT_REFUSAL);
   const change = clientChangeOf(task, store.listSessions());
   const carried: Carried = {
     accountId: accountInClient(task, store.readAccounts().accounts, companyId),

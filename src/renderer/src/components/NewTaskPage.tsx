@@ -11,6 +11,7 @@ import { api } from '../lib/api';
 import { startDraft } from '../lib/new-task-draft';
 import { suggestions } from '../lib/suggestion-store';
 import { suggestedArea, suggestedGuide, type TaskChoices } from '../lib/task-form';
+import { SubtaskOf } from './SubtaskOf';
 import { TaskForm } from './TaskForm';
 import { TaskSettingsFields } from './TaskSettingsFields';
 
@@ -39,6 +40,7 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
   const company = snapshot.companies.find((item) => item.id === draft.companyId);
   const canStart = company !== undefined && hasWorkspace(company);
   const isIdea = draft.ideaId !== undefined;
+  const epic = snapshot.tasks.find((item) => item.id === draft.parentId && item.companyId === draft.companyId);
   const guideStillThere = draft.playbookId === '' || playbooks.some((playbook) => playbook.id === draft.playbookId);
   const current: TaskChoices = {
     ...draft,
@@ -81,7 +83,7 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
     };
     const savedId = draft.ideaId ?? (await saving.finish());
     if (savedId) return (await api.makeTask(savedId, { ...choices, description: draft.description })).id;
-    return (await api.createTask({ ...choices, companyId: current.companyId, description: draft.description.trim() || undefined })).id;
+    return (await api.createTask({ ...choices, companyId: current.companyId, parentId: epic?.id, description: draft.description.trim() || undefined })).id;
   };
 
   const create = (startNow: boolean) =>
@@ -139,7 +141,8 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
             company={company}
             choices={current}
             playbooks={playbooks}
-            clients={isIdea ? undefined : snapshot.companies}
+            clients={isIdea || epic ? undefined : snapshot.companies}
+            lead={epic && <SubtaskOf epic={epic} />}
             onChange={change}
             onAreaCreated={async (areaId) => {
               await onChanged();

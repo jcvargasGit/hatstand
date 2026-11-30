@@ -4,6 +4,7 @@ import type { Snapshot } from '../../../shared/api';
 import { shownAreaName } from '../../../shared/areas';
 import { hasWorkspace } from '../../../shared/readiness';
 import type { Task, TaskPatch } from '../../../shared/schemas';
+import { cascadedSubtasks, cascadeWarning, type EpicAction } from '../../../shared/subtasks';
 import { useAction } from '../hooks/useAction';
 import { useNotesPanel } from '../hooks/useNotesPanel';
 import { useShortcuts } from '../hooks/useShortcuts';
@@ -13,7 +14,7 @@ import { api } from '../lib/api';
 import { plural } from '../lib/text';
 import { shortcutLabel } from '../lib/shortcuts';
 import { doneWarning } from '../lib/task-journey';
-import { latestSession, taskStateText, isReadyToClose } from '../lib/today';
+import { itemMaker, latestSession, taskStateText, isReadyToClose } from '../lib/today';
 import { ClientAvatar } from './ClientAvatar';
 import { GuideSteps } from './GuideSteps';
 import { SubagentActivity } from './SubagentActivity';
@@ -56,6 +57,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
   }, [liveSessionId]);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingDone, setConfirmingDone] = useState(false);
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
   const [terminalFull, setTerminalFull] = useState(false);
   const [terminalFocusRequest, setTerminalFocusRequest] = useState(0);
   const notesPanel = useNotesPanel();
@@ -80,11 +82,15 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
   const effectiveAccountId = task.accountId ?? company.defaultAccountId ?? snapshot.accounts.defaultAccountId;
   const sessionAccount = accounts.find((item) => item.id === session?.accountId);
   const review = snapshot.reviews[task.id];
-  const reviewedItem = { task, company, session, pulls: review?.pulls ?? [], branches: review?.branches ?? [] };
+  const reviewedItem = itemMaker(snapshot)(task, company);
+  const { subtasks } = reviewedItem;
+  const clientTasks = snapshot.tasks.filter((item) => item.companyId === task.companyId);
+  const subtaskWarning = (action: EpicAction) => cascadeWarning(action, cascadedSubtasks(action, task.id, clientTasks).length);
+  const archiveWarning = subtaskWarning('archive');
   const stateText = taskStateText(reviewedItem);
   const readyToClose = isReadyToClose(reviewedItem);
   const finished = task.status === 'done' || task.archivedAt !== undefined;
-  const doneText = doneWarning(reviewedItem);
+  const doneText = [doneWarning(reviewedItem), subtaskWarning('close')].filter(Boolean).join(' ') || null;
   const canSendBack = (task.status === 'todo' || task.status === 'doing') && !task.archivedAt;
 
   const patch = (change: TaskPatch) =>
@@ -105,6 +111,11 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
       if (isLive) await api.stopSession(session.id);
       await api.updateTask(task.id, { status: 'done' });
     });
+
+  const archive = () => {
+    setConfirmingArchive(false);
+    return patch({ archivedAt: new Date().toISOString() });
+  };
 
   const sendBack = () =>
     run(async () => {
@@ -198,7 +209,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
               Restore
             </button>
           ) : (
-            <button className="quiet" aria-label="Archive" title={isLive ? 'Stop the session to archive this task' : 'Archive'} disabled={busy || isLive} onClick={() => void patch({ archivedAt: new Date().toISOString() })}>
+            <button className="quiet" aria-label="Archive" title={isLive ? 'Stop the session to archive this task' : 'Archive'} disabled={busy || isLive} onClick={() => (archiveWarning ? setConfirmingArchive(true) : void archive())}>
               <Archive size={14} />
             </button>
           )}
@@ -228,7 +239,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
           ))}
         </div>
         <p className="panel-state">
-          <TaskStateIcon item={{ task, company, session }} size={15} />
+          <TaskStateIcon item={{ task, company, session, subtasks }} size={15} />
           <span>{stateText}</span>
           {taskRepoCount > 0 && <span>{plural(taskRepoCount, 'repository', 'repositories')}</span>}
           {task.source?.url && (
@@ -241,7 +252,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
 
       {confirmingDelete && (
         <p className="panel-confirm" role="alert">
-          <span>Delete this task, its notes and its session history in Hatstand? This cannot be undone.</span>
+          <span>Delete this task, its notes and its session history in Hatstand? This cannot be undone.{subtaskWarning('delete') ? ` ${subtaskWarning('delete')}` : ''}</span>
           <button className="danger" disabled={busy} onClick={() => void act(() => api.deleteTask(task.id))}>
             Delete task
           </button>
@@ -261,6 +272,17 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
           </button>
         </p>
       )}
+      {confirmingArchive && archiveWarning && (
+        <p className="panel-confirm" role="alert">
+          <span>{archiveWarning}</span>
+          <button disabled={busy} onClick={() => void archive()}>
+            Archive with its subtasks
+          </button>
+          <button className="quiet" onClick={() => setConfirmingArchive(false)}>
+            Cancel
+          </button>
+        </p>
+      )}
       {error && <p className="error panel-error">{error}</p>}
 
       {!canStart && (
@@ -275,7 +297,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
 
       {view === 'overview' && (
         <TaskOverview
-          item={{ task, company, session, pulls: review?.pulls ?? [] }}
+          item={{ task, company, session, pulls: review?.pulls ?? [], subtasks }}
           review={review}
           notes={notes}
           account={sessionAccount}

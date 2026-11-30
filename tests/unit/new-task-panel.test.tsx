@@ -248,6 +248,53 @@ describe('keeping what is written as a draft', () => {
   });
 });
 
+describe('writing a subtask of an epic', () => {
+  const epic = taskSchema.parse({ id: 'epic-1', number: 12, companyId: 'acme', title: 'Better backlog', status: 'doing', subdomainId: 'pay', createdAt: 'x', updatedAt: 'x' });
+  const withEpic = snapshotOf({ tasks: [epic], companies: [company, companySchema.parse({ id: 'globex', name: 'Globex', color: '#112233' })] });
+  const subtaskDraft = () => startDraft(withEpic, 'acme', epic.subdomainId, undefined, epic.id);
+
+  it('starts in the client and the area of the epic', () => {
+    expect(subtaskDraft()).toMatchObject({ companyId: 'acme', areaId: 'pay', areaChosen: true, parentId: 'epic-1' });
+    expect(startDraft(withEpic, 'acme')).not.toHaveProperty('parentId');
+  });
+
+  it('says which epic the task will belong to, and keeps the client fixed', () => {
+    renderPage(subtaskDraft(), {}, withEpic);
+    const note = screen.getByRole('note', { name: 'Epic of this task' });
+    expect(note.textContent).toContain('Subtask of');
+    expect(note.textContent).toContain('acme#12');
+    expect(note.textContent).toContain('Better backlog');
+    expect(screen.queryByRole('combobox', { name: /^Client/ })).toBeNull();
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /^Area/ }).value).toBe('pay');
+  });
+
+  it('offers the clients and names no epic for a task that is not a subtask', () => {
+    renderPage(startDraft(withEpic, 'acme'), {}, withEpic);
+    expect(screen.queryByRole('note', { name: 'Epic of this task' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: /^Client/ })).toBeTruthy();
+  });
+
+  it('creates the task under the epic', async () => {
+    const { onCreated } = renderPage(subtaskDraft(), {}, withEpic);
+    fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Search the backlog' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('new', 'acme'));
+    expect(invoke).toHaveBeenCalledWith('createTask', expect.objectContaining({ title: 'Search the backlog', companyId: 'acme', parentId: 'epic-1', subdomainId: 'pay' }));
+  });
+
+  it('saves the epic with the draft, and opens that draft as the subtask it was', async () => {
+    vi.useFakeTimers();
+    renderPage(subtaskDraft(), {}, withEpic);
+    fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Search' } });
+    await act(() => vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS + 10));
+    expect(invoke).toHaveBeenCalledWith('saveTaskDraft', null, expect.objectContaining({ title: 'Search', parentId: 'epic-1' }));
+
+    const saved = taskSchema.parse({ id: 'draft-2', companyId: 'acme', title: 'Search', status: 'idea', subdomainId: 'pay', parentId: 'epic-1', draft: { areaChosen: true }, createdAt: 'x', updatedAt: 'x' });
+    expect(draftFromIdea(saved, withEpic)).toMatchObject({ draftId: 'draft-2', parentId: 'epic-1' });
+    expect(draftFromIdea({ ...saved, draft: undefined }, withEpic)).toMatchObject({ ideaId: 'draft-2', parentId: 'epic-1' });
+  });
+});
+
 describe('moving the form to a window of its own', () => {
   it('hands over everything written and chosen so far', async () => {
     const onMoveToWindow = vi.fn(async () => {});

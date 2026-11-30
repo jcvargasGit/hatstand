@@ -7,7 +7,8 @@ import { formatTaskReference } from '../../../shared/task-reference';
 export const CLIENT_COLORS = ['#E8A33D', '#5BB8A6', '#8FA6F0', '#C58BD9', '#7CB65A', '#E58FB0', '#6CC3E8', '#E2725B'];
 export const NEUTRAL_TINT = '#8C9AF2';
 
-export type TodayItem = { task: Task; company: Company; session?: Session; pulls?: PullRequest[]; branches?: BranchFact[] };
+/** `epic` is the task this one is a subtask of, and `subtasks` are the subtasks it has as an epic. */
+export type TodayItem = { task: Task; company: Company; session?: Session; pulls?: PullRequest[]; branches?: BranchFact[]; epic?: Task; subtasks?: Task[] };
 
 export const READY_TO_CLOSE = 'Ready to close';
 
@@ -27,6 +28,20 @@ export const reviewFacts = (snapshot: Snapshot, taskId: string) => ({
   pulls: snapshot.reviews[taskId]?.pulls ?? [],
   branches: snapshot.reviews[taskId]?.branches ?? [],
 });
+
+/** Builds the items of a snapshot: a task with its client, its latest session, its pull requests, and its epic or subtasks. */
+export function itemMaker(snapshot: Snapshot): (task: Task, company: Company) => TodayItem {
+  const byId = new Map(snapshot.tasks.map((task) => [task.id, task]));
+  const byEpic = new Map<string, Task[]>();
+  for (const task of snapshot.tasks) {
+    if (task.parentId && task.status !== 'idea') byEpic.set(task.parentId, [...(byEpic.get(task.parentId) ?? []), task]);
+  }
+  return (task, company) => {
+    const epic = task.parentId ? byId.get(task.parentId) : undefined;
+    const subtasks = byEpic.get(task.id);
+    return { task, company, session: latestSession(snapshot.sessions, task.id), ...reviewFacts(snapshot, task.id), ...(epic ? { epic } : {}), ...(subtasks ? { subtasks } : {}) };
+  };
+}
 
 export const isSessionBusy = (session: Session | undefined) => session?.state === 'working' || session?.state === 'background' || session?.state === 'needs-input';
 
@@ -64,11 +79,12 @@ export function sharedSubdomain(company: Company, projectIds: string[]): string 
 export const newestFirst = (a: TodayItem, b: TodayItem) => b.task.createdAt.localeCompare(a.task.createdAt) || b.task.id.localeCompare(a.task.id);
 
 export function todayItems(snapshot: Snapshot, companyId: string | null): TodayItem[] {
+  const itemOf = itemMaker(snapshot);
   return snapshot.tasks.flatMap((task): TodayItem[] => {
     const company = snapshot.companies.find((item) => item.id === task.companyId);
     if (!company || isFinished(task) || isIdea(task)) return [];
     if (companyId && company.id !== companyId) return [];
-    return [{ task, company, session: latestSession(snapshot.sessions, task.id), ...reviewFacts(snapshot, task.id) }];
+    return [itemOf(task, company)];
   });
 }
 
@@ -105,14 +121,17 @@ export function ideaCount(snapshot: Snapshot, companyId: string | null): number 
 
 export type ClientBranch = { company: Company; active: TodayItem[]; finished: TodayItem[] };
 
+/** The tasks of each client, open and closed. With a filter, a subtask that matches comes with its epic. */
 export function clientTree(snapshot: Snapshot, query = ''): ClientBranch[] {
   const term = query.trim().toLowerCase();
   const matches = (task: Task, company: Company) =>
     !term || [task.title, task.source?.key ?? '', company.name, formatTaskReference(task) ?? '', task.id].some((text) => text.toLowerCase().includes(term));
+  const itemOf = itemMaker(snapshot);
   return snapshot.companies.flatMap((company) => {
-    const items = snapshot.tasks
-      .filter((task) => task.companyId === company.id && !isIdea(task) && matches(task, company))
-      .map((task) => ({ task, company, session: latestSession(snapshot.sessions, task.id), ...reviewFacts(snapshot, task.id) }));
+    const tasks = snapshot.tasks.filter((task) => task.companyId === company.id && !isIdea(task));
+    const matched = new Set(tasks.filter((task) => matches(task, company)));
+    const epicIds = new Set(term ? [...matched].flatMap((task) => (task.parentId ? [task.parentId] : [])) : []);
+    const items = tasks.filter((task) => matched.has(task) || epicIds.has(task.id)).map((task) => itemOf(task, company));
     if (term && items.length === 0) return [];
     return [
       {
@@ -177,4 +196,19 @@ export function groupByGuide(items: TodayItem[]): GuideGroup[] {
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => Number(a.key === 'none') - Number(b.key === 'none') || a.name.localeCompare(b.name));
+}
+
+export type NestedItems = { top: TodayItem[]; under: Map<string, TodayItem[]> };
+
+/** Splits a list for the tree: a subtask whose epic is in the same list goes under it, and every other task stays at the top. */
+export function nestSubtasks(items: TodayItem[]): NestedItems {
+  const ids = new Set(items.map((item) => item.task.id));
+  const under = new Map<string, TodayItem[]>();
+  const top: TodayItem[] = [];
+  for (const item of items) {
+    const epicId = item.task.parentId;
+    if (epicId && ids.has(epicId)) under.set(epicId, [...(under.get(epicId) ?? []), item]);
+    else top.push(item);
+  }
+  return { top, under };
 }

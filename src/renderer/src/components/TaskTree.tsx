@@ -1,14 +1,14 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import type { MenuPoint } from '../lib/task-flag';
-import { groupByGuide, type TodayItem } from '../lib/today';
-import { TaskLink } from './TaskLink';
+import { groupByGuide, nestSubtasks, type TodayItem } from '../lib/today';
+import { TaskTreeRow } from './TaskTreeRow';
 
 type TaskTreeProps = {
   /** Names the tree, such as "Acme tasks", and keeps its folded guides apart from other trees. */
   label: string;
   items: TodayItem[];
   selectedTaskId: string | null;
-  /** The guides folded away, by the key of their group. */
+  /** The guides and the epics folded away, by their key. */
   closed: string[];
   forceOpen?: boolean;
   onToggle: (key: string) => void;
@@ -16,13 +16,19 @@ type TaskTreeProps = {
   onMenu: (item: TodayItem, at: MenuPoint) => void;
   /** Starts a task that follows the guide of a group. The guide is empty for the tasks with no guide. */
   onAddTask?: (playbookId: string) => void;
+  /** Starts a subtask of a task of the tree. */
+  onAddSubtask?: (item: TodayItem) => void;
 };
 
-/** Tasks under the guide they follow: the one tree every list of tasks in the sidebar uses. */
-export function TaskTree({ label, items, selectedTaskId, closed, forceOpen = false, onToggle, onSelect, onMenu, onAddTask }: TaskTreeProps) {
+/**
+ * Tasks under the guide they follow: the one tree every list of tasks in the sidebar uses.
+ * A subtask goes under its epic, whatever guide it follows, when the epic is in the same list.
+ */
+export function TaskTree({ label, items, selectedTaskId, closed, forceOpen = false, onToggle, onSelect, onMenu, onAddTask, onAddSubtask }: TaskTreeProps) {
+  const { top, under } = nestSubtasks(items);
   return (
     <div className="task-tree" role="group" aria-label={label}>
-      {groupByGuide(items).map((group) => {
+      {groupByGuide(top).map((group) => {
         const key = `${label}:${group.key}`;
         const open = forceOpen || !closed.includes(key);
         const addLabel = group.playbookId ? `New task with ${group.name}` : 'New task with no guide';
@@ -42,9 +48,23 @@ export function TaskTree({ label, items, selectedTaskId, closed, forceOpen = fal
             </div>
             {open && (
               <div className="task-tree-guide-tasks">
-                {group.items.map((item) => (
-                  <TaskLink key={item.task.id} item={item} selected={item.task.id === selectedTaskId} onSelect={() => onSelect(item)} onMenu={(at) => onMenu(item, at)} />
-                ))}
+                {group.items.map((item) => {
+                  const epicKey = `${label}:epic:${item.task.id}`;
+                  return (
+                    <TaskTreeRow
+                      key={item.task.id}
+                      label={label}
+                      item={item}
+                      subtasks={under.get(item.task.id) ?? []}
+                      selectedTaskId={selectedTaskId}
+                      open={forceOpen || !closed.includes(epicKey)}
+                      onToggle={() => onToggle(epicKey)}
+                      onSelect={onSelect}
+                      onMenu={onMenu}
+                      onAddSubtask={onAddSubtask}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>

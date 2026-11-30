@@ -23,6 +23,10 @@ export type TaskPromptInput = {
   notesFile: string;
   notes: string;
   backlog?: BacklogPromptInput;
+  /** The epic this task is a subtask of, with the file of its notes. */
+  epic?: { task: Task; notesFile: string };
+  /** The subtasks this task has as an epic. */
+  subtasks?: Task[];
 };
 
 type PlanningUse = 'commits' | 'saves' | 'reads';
@@ -125,6 +129,31 @@ function referenceLines(task: Task): string[] {
   ];
 }
 
+const nameWithReference = (task: Task) => `${formatTaskReference(task) ?? task.id}: ${task.title}`;
+
+const SUBTASK_STATUS = { idea: 'in the backlog', todo: 'not started', doing: 'in progress', done: 'done' } as const;
+
+function epicSection({ task, notesFile }: { task: Task; notesFile: string }): string[] {
+  return [
+    '## Epic of this task',
+    `This task is a subtask of the epic ${nameWithReference(task)}.`,
+    `The epic holds the overall plan. Its notes file is ${notesFile}. Read it for context, and do not change it.`,
+    'Do only the work of this subtask. It has its own notes, branch and pull request.',
+    '',
+  ];
+}
+
+function subtasksSection(subtasks: Task[]): string[] {
+  if (subtasks.length === 0) return [];
+  return [
+    '## Subtasks of this task',
+    'This task is an epic. Its work is split into these subtasks, each with its own session, branch and pull request:',
+    ...subtasks.map((subtask) => `- ${nameWithReference(subtask)} (${subtask.archivedAt ? 'archived' : SUBTASK_STATUS[subtask.status]})`),
+    'Do not do the work of a subtask here. This list is as it was when this session started.',
+    '',
+  ];
+}
+
 function checklistSection({ checklist }: Task): string[] {
   if (checklist.length === 0) return [];
   return ['## Checklist for this task', ...checklist.map((item) => `- [${item.done ? 'x' : ' '}] ${item.text}`), ''];
@@ -179,7 +208,7 @@ function guideSection(guide: TaskGuide): string[] {
 }
 
 export function buildSystemPrompt(input: TaskPromptInput): string {
-  const { company, task, area, repositories, subdomainFolders = [], areaFolder, companyInstructions, knowledgeDirs, planning, notesFile, notes, backlog } = input;
+  const { company, task, area, repositories, subdomainFolders = [], areaFolder, companyInstructions, knowledgeDirs, planning, notesFile, notes, backlog, epic, subtasks = [] } = input;
   const type = taskTypeOf(task, company);
   const planningUse: PlanningUse = backlog ? 'reads' : COMMITS_RESULTS.includes(type) ? 'commits' : 'saves';
   const location = [
@@ -199,6 +228,8 @@ export function buildSystemPrompt(input: TaskPromptInput): string {
     task.description,
     '',
     ...checklistSection(task),
+    ...(epic ? epicSection(epic) : []),
+    ...subtasksSection(subtasks),
     ...(backlog ? backlogSection(backlog) : []),
     ...(area ? areaSection(area, areaFolder) : []),
     ...linksSection([...company.links, ...(area?.links ?? [])]),

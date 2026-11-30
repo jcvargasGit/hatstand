@@ -23,6 +23,7 @@ A handler that opens something on the desktop is split in two: `services/desktop
 
 - **Company** (shown as client): subdomains, projects, context, default account.
 - **Task**: belongs to a company, with an optional subdomain, project and account. Its notes live next to it. A task changes company only before it starts (`Store.moveTask`); a started one stays, and `changeTaskClient` creates a copy in the other company, so sessions and branches never cross clients.
+- **Epic and subtask**: a task can name another task of the same client as its epic (`parentId`), one level deep. The epic keeps the overall description and notes, and each subtask is a normal task with its own guide, session, branch and pull request. The rules are pure functions in `src/shared/subtasks.ts`: the store uses them when it saves, and the renderer when it offers a choice. A task whose epic no longer exists loads as a task with no epic. Deleting, closing or archiving an epic does the same to its subtasks, after a warning, and is refused while one of them has a running session (`services/tasks.ts`). A subtask changes client without its epic, and an epic with subtasks stays with its client. Only the sidebar shows the hierarchy (`TaskTree`): the Today page, the board, the backlog and the closed tasks stay flat.
 - **Session**: one agent process for a task. Tasks and sessions are separate, so a task can have many sessions over time.
 - **Account**: owned by the developer. The order is task, then company, then global default.
 
@@ -65,7 +66,7 @@ A snapshot skips the repositories of the client, heavy folders, and the files Ha
 
 The agent reports `done` in the `## Status` section of the task notes. That is a claim and it never closes the task.
 
-`finishedWork` in `src/shared/task-finish.ts` works out at read time whether a task is ready to close. It uses the report of the agent, the pull requests, and the facts `ReviewMonitor` reads from git for each copy: whether the branch has its own commits, is in the main branch, and is clean. Code always decides over the report.
+`finishedWork` in `src/shared/task-finish.ts` works out at read time whether a task is ready to close. It uses the report of the agent, the pull requests, and the facts `ReviewMonitor` reads from git for each copy: whether the branch has its own commits, is in the main branch, and is clean. Code always decides over the report. An epic with an open subtask is never ready to close.
 
 Reopening a closed task writes `in progress` in its notes, so an old report does not mark it as finished again.
 
