@@ -31,7 +31,7 @@ export type View =
   | { kind: 'hub'; companyId: string }
   | { kind: 'area'; companyId: string; areaId: string }
   | { kind: 'settings' }
-  | { kind: 'new-task'; companyId: string | null; areaId?: string; ideaId?: string; playbookId?: string }
+  | { kind: 'new-task'; companyId: string | null; areaId?: string; ideaId?: string; playbookId?: string; parentId?: string }
   | { kind: 'new-client' };
 
 const SECTION_VIEWS = new Set<View['kind']>(['today', 'setup', 'documents', 'closed', 'inbox', 'hub', 'area', 'new-task']);
@@ -237,9 +237,9 @@ export function App() {
       )}
       {view.kind === 'new-task' && (
         <NewTaskPage
-          key={`${view.companyId ?? 'any'}-${view.areaId ?? ''}-${view.ideaId ?? ''}-${view.playbookId ?? 'suggested'}`}
+          key={`${view.companyId ?? 'any'}-${view.areaId ?? ''}-${view.ideaId ?? ''}-${view.playbookId ?? 'suggested'}-${view.parentId ?? ''}`}
           snapshot={active}
-          initialDraft={newTaskIdea ? draftFromIdea(newTaskIdea, active) : startDraft(active, view.companyId ?? active.companies[0]?.id ?? '', view.areaId, view.playbookId)}
+          initialDraft={newTaskIdea ? draftFromIdea(newTaskIdea, active) : startDraft(active, view.companyId ?? active.companies[0]?.id ?? '', view.areaId, view.playbookId, view.parentId)}
           onMoveToWindow={async (draft) => {
             await api.openNewTaskWindow(draft);
             leaveNewTask();

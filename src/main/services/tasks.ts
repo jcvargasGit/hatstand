@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { HatstandApi } from '../../shared/api';
 import { parseIssueReference } from '../../shared/issue-reference';
+import type { Task, TaskPatch } from '../../shared/schemas';
+import { cascadedSubtasks, liveSubtaskRefusal, type EpicAction } from '../../shared/subtasks';
 import type { DescriptionSuggester } from '../description-suggestion';
 import type { SessionManager } from '../sessions';
 import { changeTaskClient } from '../task-client';
@@ -39,6 +41,27 @@ export type TaskServiceDeps = {
 };
 
 export function createTaskService({ store, paths, secrets, emit, fetch }: ServiceContext, { sessions, copies, suggester }: TaskServiceDeps): TaskService {
+  /** The subtasks an action on an epic also changes. It throws when one of them has a running session, so a family never changes by halves. */
+  const subtasksToChange = (action: EpicAction, epic: Task): Task[] => {
+    const subtasks = cascadedSubtasks(action, epic.id, store.listTasks(epic.companyId));
+    const live = subtasks.find((subtask) => sessions.hasLiveSession(subtask.id));
+    if (live) throw new Error(liveSubtaskRefusal(action, live));
+    return subtasks;
+  };
+
+  /** Closing or archiving an epic does the same to its subtasks. */
+  const updateWithSubtasks = (taskId: string, patch: TaskPatch): Task => {
+    const before = store.findTask(taskId);
+    const closes = patch.status === 'done' && before.status !== 'done';
+    const archives = patch.archivedAt !== undefined && before.archivedAt === undefined;
+    const toClose = closes ? subtasksToChange('close', before) : [];
+    const toArchive = archives ? subtasksToChange('archive', before) : [];
+    const updated = store.updateTask(taskId, patch);
+    toClose.forEach((subtask) => store.updateTask(subtask.id, { status: 'done', boardLane: undefined }));
+    toArchive.forEach((subtask) => store.updateTask(subtask.id, { archivedAt: patch.archivedAt }));
+    return updated;
+  };
+
   return {
     createTask: async (input) => createTaskWithGuide({ store, paths }, input),
     makeTask: async (taskId, setup) => {
@@ -51,7 +74,7 @@ export function createTaskService({ store, paths, secrets, emit, fetch }: Servic
       emit('state-changed', null);
       return saved;
     },
-    updateTask: async (taskId, patch) => store.updateTask(taskId, patch),
+    updateTask: async (taskId, patch) => updateWithSubtasks(taskId, patch),
     changeTaskClient: async (taskId, companyId) => {
       const result = changeTaskClient({ store, paths }, taskId, companyId);
       emit('state-changed', null);
@@ -70,8 +93,9 @@ export function createTaskService({ store, paths, secrets, emit, fetch }: Servic
     },
     deleteTask: async (taskId) => {
       if (sessions.hasLiveSession(taskId)) throw new Error('Stop the session before deleting this task.');
-      await copies.removeCopies(taskId, true);
-      store.deleteTask(taskId);
+      const family = [...subtasksToChange('delete', store.findTask(taskId)).map((subtask) => subtask.id), taskId];
+      for (const id of family) await copies.removeCopies(id, true);
+      family.forEach((id) => store.deleteTask(id));
       emit('state-changed', null);
     },
     reorderTasks: async (taskIds) => {

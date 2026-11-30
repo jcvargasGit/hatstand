@@ -1,5 +1,6 @@
 import { hasDraftText, newTaskDraftSchema, UNTITLED_DRAFT, type NewTaskDraft } from '../shared/new-task-draft';
 import { taskSetupSchema, type Task, type TaskGuide, type TaskSetup } from '../shared/schemas';
+import { canBeParent, epicOf } from '../shared/subtasks';
 import type { DataPaths } from './paths';
 import { findPlaybook, startGuide } from './playbooks';
 import type { Store } from './store';
@@ -29,6 +30,7 @@ export function makeTaskFromIdea({ store, paths, changeGuide }: TaskSetupDeps, t
   const guide = playbookId ? startGuide(findPlaybook(paths, idea.companyId, playbookId)) : undefined;
   store.updateTask(taskId, {
     ...setup,
+    ...(idea.parentId && !keepsEpic(store, idea) ? { parentId: '' } : {}),
     title,
     ...(title !== idea.title ? { customTitle: true } : {}),
     status: 'todo',
@@ -39,6 +41,12 @@ export function makeTaskFromIdea({ store, paths, changeGuide }: TaskSetupDeps, t
     store.recordGuideUse(playbookId);
   }
   return store.findTask(taskId);
+}
+
+/** Whether the epic a backlog item names can still be its epic. */
+function keepsEpic(store: Store, item: Pick<Task, 'id' | 'companyId' | 'parentId'>): boolean {
+  const tasks = store.listTasks(item.companyId);
+  return canBeParent(item, epicOf(item, tasks), tasks);
 }
 
 const savedDraft = (store: Store, draftId: string | null): Task | undefined => {
@@ -64,6 +72,7 @@ export function saveTaskDraft(store: Store, draftId: string | null, input: NewTa
     return null;
   }
   const untitled = form.title.trim() === '';
+  const keptEpic = form.parentId && keepsEpic(store, { id: existing?.id ?? '', companyId: form.companyId, parentId: form.parentId }) ? form.parentId : undefined;
   const fields = {
     title: untitled ? UNTITLED_DRAFT : form.title.trim(),
     description: form.description,
@@ -74,8 +83,8 @@ export function saveTaskDraft(store: Store, draftId: string | null, input: NewTa
     isolated: form.isolated,
   };
   const draft = { playbookId: form.playbookId, guideChosen: form.guideChosen, areaChosen: form.areaChosen, untitled, suggestionKey: form.suggestionKey };
-  if (existing && existing.companyId === form.companyId) return store.updateTask(existing.id, { ...fields, draft }).id;
+  if (existing && existing.companyId === form.companyId) return store.updateTask(existing.id, { ...fields, parentId: keptEpic ?? '', draft }).id;
   if (existing) store.deleteTask(existing.id);
-  const created = store.createTask({ companyId: form.companyId, ...fields }, undefined, 'idea');
+  const created = store.createTask({ companyId: form.companyId, ...fields, parentId: keptEpic }, undefined, 'idea');
   return store.updateTask(created.id, { draft }).id;
 }

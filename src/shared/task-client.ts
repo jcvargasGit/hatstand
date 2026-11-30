@@ -19,8 +19,7 @@ export function accountInClient(task: Pick<Task, 'accountId'>, accounts: Account
 }
 
 /** What the person is told before the client of a task changes. */
-export function clientChangeMessage(change: ClientChange, destination: Pick<Company, 'name'>): string {
-  return change === 'move'
-    ? `Move to ${destination.name}? It gets a new number there, the default area and no repositories.`
-    : `This task was already started, so it cannot be moved. Create a copy in ${destination.name}? Its sessions, code and notes stay here.`;
+export function clientChangeMessage(change: ClientChange, destination: Pick<Company, 'name'>, isSubtask = false): string {
+  if (change === 'move') return `Move to ${destination.name}? It gets a new number there, the default area and no repositories.${isSubtask ? ' It leaves its epic.' : ''}`;
+  return `This task was already started, so it cannot be moved. Create a copy in ${destination.name}? Its sessions, code and notes stay here.${isSubtask ? ' The copy has no epic.' : ''}`;
 }

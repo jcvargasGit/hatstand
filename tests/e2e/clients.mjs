@@ -343,6 +343,40 @@ try {
   await page.getByRole('button', { name: 'Cancel' }).click();
   assert.equal((await invoke('getSnapshot')).tasks.find((item) => item.id === task.id).companyId, acme.id);
 
+  // A task is split into subtasks from the "+" of its row, and each subtask shows under it.
+  const epic = await invoke('createTask', { companyId: acme.id, title: 'Epica de prueba' });
+  await invoke('reorderTasks', []);
+  const acmeTasks = page.getByRole('region', { name: 'Acme tasks' });
+  const addSubtask = async (title) => {
+    await acmeTasks.locator('.tree-task[title="Epica de prueba"]').hover();
+    await acmeTasks.getByRole('button', { name: `New subtask of ${acme.id}#${epic.number}, in Acme open tasks`, exact: true }).click();
+    await page.getByRole('note', { name: 'Epic of this task' }).getByText('Epica de prueba').waitFor();
+    assert.equal(await page.getByRole('combobox', { name: /^Client/ }).count(), 0, 'A subtask stays in the client of its epic.');
+    await page.getByLabel('Task title').fill(title);
+    await page.getByRole('button', { name: 'Create task', exact: true }).click();
+    await acmeTasks.getByRole('group', { name: 'Subtasks of Epica de prueba' }).locator(`.tree-task[title="${title}"]`).waitFor();
+  };
+  await addSubtask('Subtarea uno');
+  await addSubtask('Subtarea dos');
+  const subtasks = (await invoke('getSnapshot')).tasks.filter((item) => item.parentId === epic.id);
+  assert.deepEqual(subtasks.map((item) => item.title).sort(), ['Subtarea dos', 'Subtarea uno']);
+  await acmeTasks.getByText('0/2', { exact: true }).waitFor();
+  await invoke('updateTask', subtasks[0].id, { status: 'done' });
+  await invoke('reorderTasks', []);
+  await acmeTasks.getByText('1/2', { exact: true }).waitFor();
+  await shot('subtasks-under-epic');
+  await acmeTasks.getByRole('button', { name: `Fold the subtasks of ${acme.id}#${epic.number}`, exact: true }).click();
+  assert.equal(await acmeTasks.getByRole('group', { name: 'Subtasks of Epica de prueba' }).count(), 0, 'A folded epic hides its subtasks.');
+  await acmeTasks.getByRole('button', { name: `Show the subtasks of ${acme.id}#${epic.number}`, exact: true }).click();
+
+  // Removing the epic in the settings puts the task back under its guide.
+  await acmeTasks.locator(`.tree-task[title="${subtasks[1].title}"]`).click();
+  await page.getByRole('tab', { name: 'Task settings' }).click();
+  await page.getByRole('combobox', { name: /^Epic/ }).selectOption('');
+  await until(async () => (await invoke('getSnapshot')).tasks.find((item) => item.id === subtasks[1].id)?.parentId === undefined, 'the task to leave its epic');
+  await acmeTasks.getByText('1/1', { exact: true }).waitFor();
+  await shot('subtask-removed-from-epic');
+
   // Nothing of this client reached the repository.
   assert.equal(git(repo, 'status', '--porcelain'), '');
   assert.deepEqual(failures, []);

@@ -12,6 +12,7 @@ import { PromptPrefill } from './agents/prompt-prefill';
 import { transcriptPathFrom } from './agents/agent-progress';
 import { endRunningSubagents, parseSubagentActivity } from './agents/subagent-activity';
 import { buildSystemPrompt, openingPrompt } from './agents/task-prompt';
+import { epicOf, subtasksOf } from '../shared/subtasks';
 import type { AgentAdapter } from './agents/types';
 import { githubCopilot } from './agents/github-copilot';
 import type { DataPaths } from './paths';
@@ -169,6 +170,8 @@ export class SessionManager {
     const planning = activePlanning(this.paths, company);
     const backlog = backlogPromptInput(this.store, this.paths, task);
     const repositories = backlog ? workRepositories(company) : taskRepositories(company, task);
+    const clientTasks = this.store.listTasks(company.id);
+    const epic = epicOf(task, clientTasks);
 
     if (!existsSync(notesFile)) this.store.writeNotes(task, '');
     const reports = this.states.prepareSession(session);
@@ -187,6 +190,8 @@ export class SessionManager {
         notesFile,
         notes: this.store.readNotes(task),
         backlog,
+        epic: epic && { task: epic, notesFile: this.paths.notesFile(company.id, epic.id) },
+        subtasks: subtasksOf(task.id, clientTasks),
       }),
     );
 

@@ -1,4 +1,5 @@
 import { shownAreaName } from '../../../shared/areas';
+import { formatTaskReference } from '../../../shared/task-reference';
 import { taskTypeOf } from '../../../shared/task-types';
 import type { MouseEvent } from 'react';
 import type { MenuPoint } from '../lib/task-flag';
@@ -11,12 +12,15 @@ type TaskLinkProps = {
   item: TodayItem;
   selected: boolean;
   showClient?: boolean;
+  /** Names the epic of a subtask, for a row that is not shown under it. */
+  showEpic?: boolean;
   onSelect: () => void;
   onMenu: (at: MenuPoint) => void;
 };
 
-export function TaskLink({ item, selected, showClient = false, onSelect, onMenu }: TaskLinkProps) {
-  const detail = [showClient ? item.company.name : shownAreaName(item.company, item.task.subdomainId), stepProgress(item.task)].filter(Boolean).join(', ');
+export function TaskLink({ item, selected, showClient = false, showEpic = false, onSelect, onMenu }: TaskLinkProps) {
+  const epic = showEpic && item.epic ? `subtask of ${formatTaskReference(item.epic) ?? item.epic.title}` : null;
+  const detail = [showClient ? item.company.name : shownAreaName(item.company, item.task.subdomainId), stepProgress(item.task), epic].filter(Boolean).join(', ');
   const type = taskTypeOf(item.task, item.company);
   const flag = item.task.flag;
   const openMenu = (event: MouseEvent<HTMLButtonElement>) => {

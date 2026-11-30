@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientTree, groupToday, inkOn, nextWaiting, sharedSubdomain, taskStateText, waitingByClient, waitingCount } from '../../src/renderer/src/lib/today';
+import { clientTree, groupToday, inkOn, isReadyToClose, nestSubtasks, nextWaiting, READY_TO_CLOSE, sharedSubdomain, taskStateText, todayItems, waitingByClient, waitingCount } from '../../src/renderer/src/lib/today';
 import type { Snapshot } from '../../src/shared/api';
 import type { Company, Session, SessionState, Task } from '../../src/shared/schemas';
 import { DEFAULT_FLAGS } from '../../src/shared/task-flags';
@@ -211,5 +211,62 @@ describe('inkOn', () => {
     expect(inkOn('#ffffff')).toBe('#14171f');
     expect(inkOn('#0b1f4d')).toBe('#ffffff');
     expect(inkOn('#000000')).toBe('#ffffff');
+  });
+});
+
+describe('epics and subtasks in the lists of the sidebar', () => {
+  const subtask = (id: string, epicId: string, status: Task['status'] = 'doing'): Task => ({ ...task(id, 'a', status), parentId: epicId });
+
+  it('shows a subtask that matches the filter together with its epic', () => {
+    const tasks = [task('Better backlog', 'a'), subtask('Search box', 'Better backlog'), subtask('Pull request links', 'Better backlog'), task('Gallery', 'a')];
+    const tree = clientTree(snapshot(tasks, []), 'search');
+    expect(titles(tree[0]?.active ?? []).sort()).toEqual(['Better backlog', 'Search box']);
+    expect(tree).toHaveLength(1);
+  });
+
+  it('keeps an open subtask in the open tasks when its epic is closed, and names that epic', () => {
+    const tree = clientTree(snapshot([task('Epic', 'a', 'done'), subtask('Still open', 'Epic')], []));
+    expect(titles(tree[0]?.active ?? [])).toEqual(['Still open']);
+    expect(titles(tree[0]?.finished ?? [])).toEqual(['Epic']);
+    expect(tree[0]?.active[0]?.epic?.title).toBe('Epic');
+    expect(nestSubtasks(tree[0]?.active ?? []).top).toHaveLength(1);
+  });
+
+  it('gives an epic its subtasks, without the backlog items that name it', () => {
+    const draft = subtask('Draft', 'Epic', 'idea');
+    const [epic] = clientTree(snapshot([task('Epic', 'a'), subtask('One', 'Epic'), subtask('Two', 'Epic', 'done'), draft], []))[0]?.active.filter((item) => item.task.id === 'Epic') ?? [];
+    expect(epic?.subtasks?.map((item) => item.title)).toEqual(['One', 'Two']);
+  });
+
+  it('puts a subtask under its epic only when the epic is in the same list', () => {
+    const { active = [] } = clientTree(snapshot([task('Epic', 'a'), subtask('One', 'Epic'), task('Alone', 'a')], []))[0] ?? {};
+    const { top, under } = nestSubtasks(active);
+    expect(titles(top).sort()).toEqual(['Alone', 'Epic']);
+    expect(titles(under.get('Epic') ?? [])).toEqual(['One']);
+  });
+});
+
+describe('an epic whose agent reports done', () => {
+  const epic: Task = { ...task('Epic', 'a'), agentStatus: 'done' };
+  const subtask = (status: Task['status']): Task => ({ ...task('Subtask', 'a', status), parentId: 'Epic' });
+  const epicItem = (tasks: Task[]) => todayItems(snapshot(tasks, []), 'a').find((item) => item.task.id === 'Epic');
+
+  it('is not ready to close while a subtask is open, and is ready once that subtask is done', () => {
+    const open = epicItem([epic, subtask('doing')]);
+    expect(open && isReadyToClose(open)).toBe(false);
+    expect(open && taskStateText(open)).toBe('In progress');
+
+    const closed = epicItem([epic, subtask('done')]);
+    expect(closed && isReadyToClose(closed)).toBe(true);
+    expect(closed && taskStateText(closed)).toBe(READY_TO_CLOSE);
+  });
+
+  it('is ready when its last open subtask is archived, and follows the usual rule with no subtasks', () => {
+    const archived = epicItem([epic, { ...subtask('doing'), archivedAt: '2026-01-05' }]);
+    expect(archived && isReadyToClose(archived)).toBe(true);
+    const alone = epicItem([epic]);
+    expect(alone && isReadyToClose(alone)).toBe(true);
+    const notReported = epicItem([{ ...epic, agentStatus: undefined }, subtask('done')]);
+    expect(notReported && isReadyToClose(notReported)).toBe(false);
   });
 });

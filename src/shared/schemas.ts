@@ -337,6 +337,8 @@ export const taskSchema = z.object({
   type: taskTypeSchema.optional(),
   doneAt: z.string().optional(),
   subdomainId: z.string().optional(),
+  /** The epic this task is a subtask of. One level only: the rules are in `subtasks.ts`. */
+  parentId: z.string().optional(),
   projectIds: z.array(z.string()).default([]),
   accountId: z.string().optional(),
   source: taskSourceSchema.optional(),
@@ -362,6 +364,7 @@ export const newTaskSchema = z.object({
   title: z.string().trim().min(1, 'Write a task title.'),
   description: z.string().optional(),
   subdomainId: z.string().optional(),
+  parentId: z.string().optional(),
   projectIds: z.array(z.string()).optional(),
   accountId: z.string().optional(),
   playbookId: z.string().optional(),
@@ -391,6 +394,8 @@ export const taskPatchSchema = z
     status: taskStatusSchema,
     type: taskTypeSchema,
     subdomainId: z.string(),
+    /** An empty value removes the epic. */
+    parentId: z.string(),
     projectIds: z.array(z.string()),
     accountId: z.string(),
     archivedAt: z.string(),

@@ -4,7 +4,8 @@ import { openPullsState, READY_TO_MERGE, reviewTrouble } from '../../../shared/r
 import type { TaskPatch } from '../../../shared/schemas';
 import { DEFAULT_WORK_PERIOD, isInCurrentPeriod } from '../../../shared/work-periods';
 import { finishedWork } from '../../../shared/task-finish';
-import { closedAt, isReadyToClose, latestSession, newestFirst, READY_TO_CLOSE, reviewFacts, todayItems, type TodayItem } from './today';
+import { isClosed } from '../../../shared/subtasks';
+import { closedAt, isReadyToClose, itemMaker, newestFirst, READY_TO_CLOSE, todayItems, type TodayItem } from './today';
 
 export type LaneId = 'next' | 'working' | 'needs-you' | 'in-review' | 'ready' | 'merged' | 'done';
 
@@ -21,6 +22,7 @@ export type BoardMove =
 
 export const MOVED_BY_YOU = 'Moved by you';
 export const MERGED_WITH_WORK_LEFT = 'Merged, but work is left';
+export const OPEN_SUBTASKS = 'This epic has open subtasks. Open the task to close it with them.';
 
 export const BOARD_LANES: { id: LaneId; title: string }[] = [
   { id: 'next', title: 'Up next' },
@@ -69,6 +71,7 @@ export function moveOnBoard(item: TodayItem, target: LaneId): BoardMove {
   }
   if (target === 'done') {
     const patch: TaskPatch = { status: 'done', boardLane: undefined };
+    if (item.subtasks?.some((subtask) => !isClosed(subtask))) return { kind: 'refuse', reason: OPEN_SUBTASKS };
     if (!open) return { kind: 'patch', patch };
     return isReadyToClose(item) ? { kind: 'close', sessionId: session.id, patch } : { kind: 'refuse', reason: 'Stop the session before marking this task done.' };
   }
@@ -81,13 +84,14 @@ export function moveOnBoard(item: TodayItem, target: LaneId): BoardMove {
 }
 
 function doneItems(snapshot: Snapshot, companyId: string | null, now: Date): TodayItem[] {
+  const itemOf = itemMaker(snapshot);
   return snapshot.tasks
     .filter((task) => task.status === 'done' && !task.archivedAt && (!companyId || task.companyId === companyId))
     .sort((a, b) => closedAt(b).localeCompare(closedAt(a)))
     .flatMap((task) => {
       const company = snapshot.companies.find((item) => item.id === task.companyId);
       if (!company || !isInCurrentPeriod(company.workPeriod ?? DEFAULT_WORK_PERIOD, closedAt(task), now)) return [];
-      return [{ task, company, session: latestSession(snapshot.sessions, task.id), ...reviewFacts(snapshot, task.id) }];
+      return [itemOf(task, company)];
     });
 }
 

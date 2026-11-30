@@ -139,3 +139,43 @@ describe('saving the New task form as a draft', () => {
     expect(testHome.store.findTask(id).draft).toBeUndefined();
   });
 });
+
+describe('a subtask written in the New task form', () => {
+  const form = (fields: Partial<NewTaskDraft> = {}): NewTaskDraft => newTaskDraftSchema.parse({ companyId: 'acme', title: 'Search the backlog', ...fields });
+  const epic = () => testHome.store.createTask({ companyId: 'acme', title: 'Better backlog' });
+
+  it('keeps its epic as a draft, and when the draft becomes a task', () => {
+    const parent = epic();
+    const id = saveTaskDraft(testHome.store, null, form({ parentId: parent.id })) as string;
+    expect(testHome.store.findTask(id)).toMatchObject({ status: 'idea', parentId: parent.id });
+    expect(saveTaskDraft(testHome.store, id, form({ parentId: parent.id, title: 'Search the whole backlog' }))).toBe(id);
+    expect(testHome.store.findTask(id).parentId).toBe(parent.id);
+    expect(makeTaskFromIdea(deps(), id, { title: 'Search the whole backlog' })).toMatchObject({ id, status: 'todo', parentId: parent.id });
+  });
+
+  it('is saved with no epic when the epic is gone, instead of losing what was written', () => {
+    const parent = epic();
+    const id = saveTaskDraft(testHome.store, null, form({ parentId: parent.id })) as string;
+    testHome.store.deleteTask(parent.id);
+    expect(saveTaskDraft(testHome.store, id, form({ parentId: parent.id, description: 'More' }))).toBe(id);
+    expect(testHome.store.findTask(id)).toMatchObject({ description: 'More' });
+    expect(testHome.store.findTask(id).parentId).toBeUndefined();
+    expect(testHome.store.findTask(saveTaskDraft(testHome.store, null, form({ parentId: 'no-such-task' })) as string).parentId).toBeUndefined();
+  });
+
+  it('becomes a task with no epic when the epic was deleted meanwhile', () => {
+    const parent = epic();
+    const id = saveTaskDraft(testHome.store, null, form({ parentId: parent.id })) as string;
+    testHome.store.deleteTask(parent.id);
+    const task = makeTaskFromIdea(deps(), id, { title: 'Search the backlog' });
+    expect(task.status).toBe('todo');
+    expect(task.parentId).toBeUndefined();
+  });
+
+  it('removes the epic when the form no longer has one', () => {
+    const parent = epic();
+    const id = saveTaskDraft(testHome.store, null, form({ parentId: parent.id })) as string;
+    saveTaskDraft(testHome.store, id, form());
+    expect(testHome.store.findTask(id).parentId).toBeUndefined();
+  });
+});

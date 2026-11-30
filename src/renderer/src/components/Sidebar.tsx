@@ -73,6 +73,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
   const toggleGuide = (key: string) => setClosedGuides((closed) => toggleIn(closed, key));
   const openClient = (company: Company) => onNavigate({ kind: 'today', companyId: company.id });
   const newTaskWithGuide = (company: Company) => (playbookId: string) => onNavigate({ kind: 'new-task', companyId: company.id, playbookId });
+  const newSubtask = (item: TodayItem) => onNavigate({ kind: 'new-task', companyId: item.company.id, areaId: item.task.subdomainId, parentId: item.task.id });
   const awake = useStayAwake().status?.active;
   const [dragging, setDragging] = useState<string | null>(null);
   const clientIds = snapshot.companies.map((company) => company.id);
@@ -190,7 +191,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
                   onOpen={() => openClient(company)}
                 >
                   <div className="tree-task-list">
-                    <TaskTree label={`${company.name} needs you`} items={items} selectedTaskId={selectedTaskId} closed={closedGuides} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} onAddTask={newTaskWithGuide(company)} />
+                    <TaskTree label={`${company.name} needs you`} items={items} selectedTaskId={selectedTaskId} closed={closedGuides} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} onAddTask={newTaskWithGuide(company)} onAddSubtask={newSubtask} />
                   </div>
                 </ClientTreeBranch>
               ))}
@@ -285,7 +286,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
                 </>
               )}
               <div className={searching ? undefined : 'tree-task-list'}>
-              <TaskTree label={`${company.name} open tasks`} items={active} selectedTaskId={selectedTaskId} closed={closedGuides} forceOpen={searching} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} onAddTask={newTaskWithGuide(company)} />
+              <TaskTree label={`${company.name} open tasks`} items={active} selectedTaskId={selectedTaskId} closed={closedGuides} forceOpen={searching} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} onAddTask={newTaskWithGuide(company)} onAddSubtask={newSubtask} />
               {finished.length > 0 && (
                 <>
                   <button

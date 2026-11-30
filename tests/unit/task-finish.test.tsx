@@ -104,6 +104,30 @@ describe('a finished task on the board', () => {
   });
 });
 
+describe('an epic with subtasks', () => {
+  const reported = { task: task({ agentStatus: 'done', type: 'investigation' }), company: noRepo };
+  const subtask = (change: Record<string, unknown> = {}) => task({ id: 'sub', parentId: 't', ...change });
+  const merged = () => code({ branches: [branch()] });
+
+  it('is not finished while a subtask is open, whatever its agent reports', () => {
+    expect(finishedWork(reported)).toBe('reported');
+    expect(finishedWork({ ...reported, subtasks: [subtask(), subtask({ status: 'done' })] })).toBeNull();
+    expect(finishedWork({ ...merged(), subtasks: [subtask()] })).toBeNull();
+  });
+
+  it('follows its own rules once every subtask is done or archived', () => {
+    expect(finishedWork({ ...reported, subtasks: [subtask({ status: 'done' }), subtask({ archivedAt: 'x' })] })).toBe('reported');
+    expect(finishedWork({ ...merged(), subtasks: [subtask({ status: 'done' })] })).toBe('merged');
+    expect(finishedWork({ task: task(), company: noRepo, subtasks: [subtask({ status: 'done' })] })).toBeNull();
+  });
+
+  it('is closed from the task, not on the board, while a subtask is open', () => {
+    const epic = { task: task(), company: noRepo };
+    expect(moveOnBoard({ ...epic, subtasks: [subtask()] }, 'done')).toEqual({ kind: 'refuse', reason: 'This epic has open subtasks. Open the task to close it with them.' });
+    expect(moveOnBoard({ ...epic, subtasks: [subtask({ status: 'done' })] }, 'done').kind).toBe('patch');
+  });
+});
+
 describe('the state a task shows', () => {
   const label = (item: TodayItem) => {
     render(<TaskStateIcon item={item} />);

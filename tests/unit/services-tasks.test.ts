@@ -230,6 +230,128 @@ describe('changing the client of a task', () => {
   });
 });
 
+describe('an epic that is deleted, closed or archived', () => {
+  const family = () => {
+    const { store } = home;
+    const epic = store.createTask({ companyId: 'acme', title: 'Epic' });
+    const open = store.createTask({ companyId: 'acme', title: 'Open subtask', parentId: epic.id });
+    const done = store.updateTask(store.createTask({ companyId: 'acme', title: 'Done subtask', parentId: epic.id }).id, { status: 'done' });
+    const draft = store.createTask({ companyId: 'acme', title: 'Draft subtask', parentId: epic.id }, undefined, 'idea');
+    const other = store.createTask({ companyId: 'acme', title: 'Another task' });
+    return { epic, open, done, draft, other };
+  };
+  const service = (liveTaskId?: string) => {
+    const { ctx, stateChanges } = makeServiceContext(home);
+    const deps = fakeServiceDeps();
+    vi.mocked(deps.sessions.hasLiveSession).mockImplementation((taskId) => taskId === liveTaskId);
+    const copies = fakeCopies();
+    return { tasks: createTaskService(ctx, { ...deps, copies }), copies, stateChanges };
+  };
+  const titles = () => home.store.listTasks('acme').map((task) => task.title).sort();
+
+  it('deletes its subtasks with it, after their copies of the code, and leaves a backlog item with no epic', async () => {
+    const { epic, open, done, draft } = family();
+    const { tasks, copies } = service();
+    await tasks.deleteTask(epic.id);
+    expect(titles()).toEqual(['Another task', 'Draft subtask']);
+    const removedFor = vi.mocked(copies.removeCopies).mock.calls.map(([taskId]) => taskId);
+    expect([...removedFor].sort()).toEqual([open.id, done.id, epic.id].sort());
+    expect(removedFor.at(-1)).toBe(epic.id);
+    expect(home.store.findTask(draft.id).parentId).toBeUndefined();
+  });
+
+  it('deletes nothing when a subtask has a running session, or a copy with work in it', async () => {
+    const { epic, open } = family();
+    await expect(service(open.id).tasks.deleteTask(epic.id)).rejects.toThrow('The subtask "Open subtask" has a running session. Stop it before you delete this epic.');
+    expect(titles()).toHaveLength(5);
+
+    const { ctx } = makeServiceContext(home);
+    const copies = fakeCopies(vi.fn(async (taskId: string) => {
+      if (taskId === open.id) throw new Error('This copy has work that is not committed.');
+      return { removed: [], kept: [] };
+    }));
+    await expect(createTaskService(ctx, { ...fakeServiceDeps(), copies }).deleteTask(epic.id)).rejects.toThrow('not committed');
+    expect(titles()).toHaveLength(5);
+  });
+
+  it('closes its open subtasks with it, and only those', async () => {
+    const { epic, open, done, draft, other } = family();
+    const doneAt = home.store.findTask(done.id).doneAt;
+    expect((await service().tasks.updateTask(epic.id, { status: 'done' })).status).toBe('done');
+    expect(home.store.findTask(open.id)).toMatchObject({ status: 'done', parentId: epic.id });
+    expect(home.store.findTask(done.id).doneAt).toBe(doneAt);
+    expect(home.store.findTask(draft.id).status).toBe('idea');
+    expect(home.store.findTask(other.id).status).toBe('todo');
+  });
+
+  it('archives its subtasks with it, and restoring it leaves them archived', async () => {
+    const { epic, open, done, other } = family();
+    const { tasks } = service();
+    await tasks.updateTask(epic.id, { archivedAt: '2026-11-30T10:00:00.000Z' });
+    expect(home.store.findTask(open.id).archivedAt).toBe('2026-11-30T10:00:00.000Z');
+    expect(home.store.findTask(done.id).archivedAt).toBe('2026-11-30T10:00:00.000Z');
+    expect(home.store.findTask(other.id).archivedAt).toBeUndefined();
+    await tasks.updateTask(epic.id, { archivedAt: undefined });
+    expect(home.store.findTask(epic.id).archivedAt).toBeUndefined();
+    expect(home.store.findTask(open.id).archivedAt).toBe('2026-11-30T10:00:00.000Z');
+  });
+
+  it('changes nothing when a subtask has a running session', async () => {
+    const { epic, open } = family();
+    const { tasks } = service(open.id);
+    await expect(tasks.updateTask(epic.id, { status: 'done' })).rejects.toThrow('The subtask "Open subtask" has a running session. Stop it before you close this epic.');
+    await expect(tasks.updateTask(epic.id, { archivedAt: 'now' })).rejects.toThrow('Stop it before you archive this epic.');
+    expect([epic.id, open.id].map((id) => home.store.findTask(id)).map(({ status, archivedAt }) => ({ status, archivedAt }))).toEqual([
+      { status: 'todo', archivedAt: undefined },
+      { status: 'todo', archivedAt: undefined },
+    ]);
+  });
+
+  it('leaves the subtasks alone when the epic is reopened or changed in another way', async () => {
+    const { epic, open } = family();
+    const { tasks } = service(open.id);
+    await tasks.updateTask(epic.id, { title: 'Renamed epic', status: 'doing' });
+    expect(home.store.findTask(open.id).status).toBe('todo');
+  });
+});
+
+describe('the client of an epic and of a subtask', () => {
+  const setup = () => {
+    const { ctx } = makeServiceContext(home);
+    home.store.createCompany('Globex', '#445566');
+    const epic = home.store.createTask({ companyId: 'acme', title: 'Epic' });
+    const subtask = home.store.createTask({ companyId: 'acme', title: 'Subtask', parentId: epic.id });
+    return { tasks: createTaskService(ctx, { ...fakeServiceDeps(), copies: fakeCopies() }), epic, subtask };
+  };
+  const startSession = (task: Task) =>
+    home.store.saveSession({ id: randomUUID(), taskId: task.id, companyId: task.companyId, accountId: 'claude-default', cwd: home.root, state: 'stopped', startedAt: 'x', updatedAt: 'x' });
+
+  it('keeps an epic with subtasks in its client, whether it would move or be copied', async () => {
+    const { tasks, epic } = setup();
+    await expect(tasks.changeTaskClient(epic.id, 'globex')).rejects.toThrow('This task has subtasks, so it stays with its client.');
+    startSession(epic);
+    await expect(tasks.changeTaskClient(epic.id, 'globex')).rejects.toThrow('This task has subtasks, so it stays with its client.');
+    expect(home.store.listTasks('globex')).toEqual([]);
+  });
+
+  it('copies a started subtask without its epic, and the original keeps it', async () => {
+    const { tasks, epic, subtask } = setup();
+    startSession(subtask);
+    const result = await tasks.changeTaskClient(subtask.id, 'globex');
+    expect(result.change).toBe('clone');
+    expect(result.task.parentId).toBeUndefined();
+    expect(home.store.findTask(subtask.id).parentId).toBe(epic.id);
+  });
+
+  it('moves a subtask that was not started without its epic', async () => {
+    const { tasks, subtask } = setup();
+    const result = await tasks.changeTaskClient(subtask.id, 'globex');
+    expect(result.change).toBe('move');
+    expect(result.task.companyId).toBe('globex');
+    expect(result.task.parentId).toBeUndefined();
+  });
+});
+
 describe('adding ideas to the backlog', () => {
   it('adds them after the last one, in the order given, with their checklists', async () => {
     const { ctx, stateChanges } = makeServiceContext(home);
