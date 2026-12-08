@@ -29,7 +29,8 @@ import { isStarterInstructions, KNOWLEDGE_README, STARTER_INSTRUCTIONS } from '.
 import { countFolderFiles, withFolderHistory } from './active-folders';
 import { withFolderPointer } from './folder-pointer';
 import { defaultClientFolder } from './task-folders';
-import { areaFolder, defaultArea, placeAreaFolders, withCoreArea } from '../shared/areas';
+import { areaFolder, defaultArea, duplicateAreaName, placeAreaFolders, withCoreArea } from '../shared/areas';
+import { repointMovedFolders, savedForms, type FolderMove } from './moved-folder';
 import { slugify } from '../shared/slug';
 import { isReferenceOf, parseTaskReference } from '../shared/task-reference';
 import { BACKLOG_REFUSAL, childrenOf, CLIENT_REFUSAL, parentRefusal, withoutMissingParents } from '../shared/subtasks';
@@ -333,19 +334,31 @@ export class Store {
 
   saveCompany(company: Company): Company {
     const incoming = companySchema.parse(withCoreArea(companySchema.parse(company), randomUUID));
-    const withHistory = existsSync(this.paths.companyFile(incoming.id)) ? withFolderHistory(this.readCompany(incoming.id), incoming, new Date().toISOString()) : incoming;
-    const parsed = this.placeAreaFolders(withHistory);
-    writePrivateFile(this.paths.companyFile(parsed.id), stringify(parsed));
+    const saved = existsSync(this.paths.companyFile(incoming.id)) ? this.readCompany(incoming.id) : undefined;
+    const duplicate = duplicateAreaName(saved?.subdomains ?? [], incoming.subdomains);
+    if (duplicate) throw new Error(`Another area of ${incoming.name} is already called ${duplicate.name}. Choose another name.`);
+    const withHistory = saved ? withFolderHistory(saved, incoming, new Date().toISOString()) : incoming;
+    const areasDir = this.paths.areasDir(incoming.id);
+    const { areas, moves } = placeAreaFolders(withHistory.subdomains, (folder) => existsSync(join(areasDir, folder)), saved?.subdomains);
+    const parsed = { ...withHistory, subdomains: areas };
+    const folderMoves = moves.map((move) => ({ from: join(areasDir, move.from), to: join(areasDir, move.to) }));
+    this.moveFolders(folderMoves, () => writePrivateFile(this.paths.companyFile(parsed.id), stringify(parsed)));
     this.ensureAreaFolders(parsed);
     this.syncFolderPointers(parsed);
     return parsed;
   }
 
-  private placeAreaFolders(company: Company): Company {
-    const areasDir = this.paths.areasDir(company.id);
-    const { areas, moves } = placeAreaFolders(company.subdomains, (folder) => existsSync(join(areasDir, folder)));
-    for (const move of moves) renameSync(join(areasDir, move.from), join(areasDir, move.to));
-    return { ...company, subdomains: areas };
+  /** Moves the folders and saves what names them. A save that fails puts the folders back, so the two never disagree. */
+  private moveFolders(moves: FolderMove[], save: () => void): void {
+    const saved = moves.flatMap(savedForms);
+    for (const move of moves) renameSync(move.from, move.to);
+    try {
+      save();
+    } catch (error) {
+      for (const move of [...moves].reverse()) renameSync(move.to, move.from);
+      throw error;
+    }
+    repointMovedFolders(this.paths, saved, writePrivateFile);
   }
 
   saveCompanyPhoto(companyId: string, sourceUrl: string, photo: DownloadedPhoto): void {

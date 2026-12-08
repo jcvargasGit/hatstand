@@ -146,8 +146,8 @@ export class SessionManager {
     const account = this.store.readAccounts().accounts.find((item) => item.id === previous.accountId);
     if (!account) throw new Error('The agent account used by this session was removed.');
     if (!existsSync(previous.cwd)) throw new Error('The folder of this session is gone. Start a new session.');
-    const session: Session = { ...previous, state: 'idle', draft: false, updatedAt: new Date().toISOString() };
-    this.launch(session, task, company, account, this.hasConversation(sessionId), prompt);
+    const session: Session = { ...previous, state: 'idle', draft: false, newConversation: undefined, updatedAt: new Date().toISOString() };
+    this.launch(session, task, company, account, !previous.newConversation && this.hasConversation(sessionId), prompt);
     return session;
   }
 

@@ -56,7 +56,16 @@ Every client has one page with its links: Slack, Jira, GitHub, Confluence, produ
 
 A client's work is split into areas, such as search or a mobile app. Every task belongs to an area. Each client has a **Core** area for tasks that belong to no other, and it cannot be deleted. Deleting another area moves its tasks to Core.
 
-Each area has the same view as **Documents** for its private notes, instructions and tips, along with its links, tasks and repositories. Its files live in `~/.hatstand/companies/<client>/areas/<area>`, a folder named after the area when it is created, such as `areas/search`. Renaming the area keeps its folder, so sessions that run there can still resume. Agents read its files in its tasks. A client with no repositories works in the private folder of the task's area, so this also suits clients with no code. None of this reaches a repository.
+Each area has the same view as **Documents** for its private notes, instructions and tips, along with its links, tasks and repositories. Its files live in `~/.hatstand/companies/<client>/areas/<area>`, a folder named after the area, such as `areas/search`. Agents read its files in its tasks. A client with no repositories works in the private folder of the task's area, so this also suits clients with no code. None of this reaches a repository.
+
+Renaming an area in its **Settings** renames its folder too, with every file in it, so the name and the folder always match. This also applies to the default area.
+
+- The folder keeps its name when only capital letters or punctuation change, such as `Search` to `search!`.
+- When another folder already has the new name, the folder gets a number, such as `areas/search-2`. No folder is merged with another.
+- An area cannot take the name of another area of the same client.
+- Stop the sessions of the area first. Hatstand refuses the rename while one of them runs, because its agent works with the old folder.
+- Hatstand updates what it saved with the old folder: the folder of each session and the files listed under **Changes** outside git. A session that ran inside the folder, which happens in a client with no repositories, starts a new conversation the next time; the notes of its task keep the context.
+- Hatstand does not edit text. A note or document where you or an agent wrote the old path still has the old path.
 
 When Hatstand starts, it moves folders made by older versions: areas named by an id get their readable name, and files of the removed client projects (`projects/`) that are not the starter text go to `areas/core/from-old-project-<id>`. It copies what it changes to `~/.hatstand/backups/folders-<date>` first, and does nothing once everything is in place.
 

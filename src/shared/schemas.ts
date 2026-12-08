@@ -420,6 +420,8 @@ export const sessionSchema = z.object({
   cwd: z.string().min(1),
   state: sessionStateSchema,
   draft: z.boolean().optional(),
+  /** The folder of the session moved, so its agent finds no conversation there: the next start opens a new one. */
+  newConversation: z.boolean().optional(),
   /** Read from older files only. Finished steps now live in the guide of the task. */
   stepDone: z.number().int().positive().optional(),
   startedAt: z.string(),

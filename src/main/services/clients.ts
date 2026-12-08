@@ -2,12 +2,14 @@ import { existsSync } from 'node:fs';
 import type { HatstandApi } from '../../shared/api';
 import { removeClient } from '../client-removal';
 import { openClientWorkspace } from '../editor';
+import { recordToolWrites } from '../outside-changes';
 import { prepareCloneDir } from '../paths';
 import { downloadPhoto } from '../photos';
 import type { SessionManager } from '../sessions';
 import { defaultClientFolder } from '../task-folders';
 import type { CodeCopies } from './code-copies';
 import type { ServiceContext } from './context';
+import { renamedAreas } from '../../shared/areas';
 
 export type ClientService = Pick<
   HatstandApi,
@@ -26,14 +28,27 @@ export type ClientService = Pick<
 >;
 
 export type ClientServiceDeps = {
-  sessions: Pick<SessionManager, 'hasLiveClientSession'>;
+  sessions: Pick<SessionManager, 'hasLiveClientSession' | 'hasLiveSession'>;
   copies: CodeCopies;
 };
 
 export function createClientService({ store, paths, tools, emit, userHome, fetch }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
   return {
     createCompany: async (name, color, origin) => store.createCompany(name, color, origin),
-    saveCompany: async (company) => store.saveCompany(company),
+    saveCompany: async (company) => {
+      const saved = store.listCompanies().find((item) => item.id === company.id);
+      const renamed = renamedAreas(saved?.subdomains ?? [], company.subdomains);
+      if (renamed.length === 0) return store.saveCompany(company);
+      for (const task of store.listTasks(company.id)) {
+        const area = renamed.find((item) => item.id === task.subdomainId);
+        if (!area) continue;
+        if (sessions.hasLiveSession(task.id)) throw new Error(`Stop the sessions of ${saved?.subdomains.find((item) => item.id === area.id)?.name ?? area.name} before renaming it. Its folder is renamed too.`);
+        recordToolWrites(paths, task.id, store.listSessions().filter((session) => session.taskId === task.id).map((session) => session.id));
+      }
+      const result = store.saveCompany(company);
+      emit('state-changed', null);
+      return result;
+    },
     setClientPhoto: async (companyId, link) => store.saveCompanyPhoto(companyId, link, await downloadPhoto(link, fetch)),
     removeClientPhoto: async (companyId) => store.removeCompanyPhoto(companyId),
     readClientPhoto: async (companyId) => store.readCompanyPhoto(companyId),

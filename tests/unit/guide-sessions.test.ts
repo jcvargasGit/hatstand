@@ -227,6 +227,21 @@ describe('opening a session again', () => {
     expect(typed()).not.toContain('Review the task');
   });
 
+  it('starts a new conversation once after its folder moved, because the agent kept the old one by folder', async () => {
+    const { sessionId } = await stopped();
+    const transcript = join(dir, 'saved.jsonl');
+    writeFileSync(transcript, '{}\n');
+    recordTranscript(sessionId, transcript);
+    const saved = store.readSession(sessionId);
+    if (!saved) throw new Error('The session was not saved.');
+    store.saveSession({ ...saved, newConversation: true });
+    written.length = 0;
+    sessions.resume(sessionId);
+    expect(lastSpawn.args.slice(0, 2)).toEqual(['--session-id', sessionId]);
+    expect(typed()).toContain('Review the task');
+    expect(store.readSession(sessionId)?.newConversation).toBeUndefined();
+  });
+
   it('still resumes when the agent never said where it saves', async () => {
     const { sessionId } = await stopped();
     writeFileSync(paths.activityFile(sessionId), '');

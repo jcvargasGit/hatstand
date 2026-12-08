@@ -1,6 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILE_WRITE_EVENT } from '../../src/main/agents/file-writes';
+import { taskOutsideChanges } from '../../src/main/outside-changes';
 import { createClientService } from '../../src/main/services/clients';
 import { makeGitRepo, makeHome, type TestHome } from '../helpers/home';
 import { fakeCopies, fakeServiceDeps, makeServiceContext, memorySecrets, reply } from '../helpers/services';
@@ -34,6 +36,58 @@ describe('adding a client', () => {
     const saved = await clients.saveCompany({ ...home.store.readCompany('acme'), name: 'Acme Corp' });
     expect(saved.name).toBe('Acme Corp');
     expect(home.store.readCompany('acme').name).toBe('Acme Corp');
+  });
+});
+
+describe('renaming an area', () => {
+  const session = (id: string, taskId: string) => ({ id, taskId, companyId: 'acme', accountId: 'account', cwd: home.root, state: 'stopped' as const, startedAt: 'x', updatedAt: 'x' });
+  const renamed = (areaId: string, name: string) => {
+    const company = home.store.readCompany('acme');
+    return { ...company, subdomains: company.subdomains.map((item) => (item.id === areaId ? { ...item, name } : item)) };
+  };
+
+  it('is refused while a session of the area runs, and moves nothing', async () => {
+    const { clients, deps, stateChanges } = setup();
+    const gallery = home.store.createArea('acme', 'Gallery');
+    const task = home.store.createTask({ companyId: 'acme', title: 'Monthly report', subdomainId: gallery.id });
+    vi.mocked(deps.sessions.hasLiveSession).mockImplementation((taskId) => taskId === task.id);
+
+    await expect(clients.saveCompany(renamed(gallery.id, 'Uploads'))).rejects.toThrow('Stop the sessions of Gallery before renaming it. Its folder is renamed too.');
+    expect(home.store.readCompany('acme').subdomains.find((item) => item.id === gallery.id)).toMatchObject({ name: 'Gallery', folder: 'gallery' });
+    expect(existsSync(home.paths.areaDir('acme', 'gallery'))).toBe(true);
+    expect(stateChanges()).toBe(0);
+
+    const sameFolder = await clients.saveCompany(renamed(gallery.id, 'GALLERY'));
+    expect(sameFolder.subdomains.find((item) => item.id === gallery.id)).toMatchObject({ name: 'GALLERY', folder: 'gallery' });
+  });
+
+  it('goes ahead when the running session is of another area, and tells the pages', async () => {
+    const { clients, deps, stateChanges } = setup();
+    const gallery = home.store.createArea('acme', 'Gallery');
+    const other = home.store.createTask({ companyId: 'acme', title: 'Anything' });
+    vi.mocked(deps.sessions.hasLiveSession).mockImplementation((taskId) => taskId === other.id);
+
+    const saved = await clients.saveCompany(renamed(gallery.id, 'Uploads'));
+    expect(saved.subdomains.find((item) => item.id === gallery.id)?.folder).toBe('uploads');
+    expect(existsSync(home.paths.areaDir('acme', 'uploads'))).toBe(true);
+    expect(stateChanges()).toBe(1);
+  });
+
+  it('records what the agent wrote before the folder moves, so the file is listed where it is now', async () => {
+    const { clients } = setup();
+    const gallery = home.store.createArea('acme', 'Gallery');
+    const task = home.store.createTask({ companyId: 'acme', title: 'Monthly report', subdomainId: gallery.id });
+    const id = '3f2a9c10-5b7e-4d21-9e8a-1c4b6d7e8f90';
+    home.store.saveSession(session(id, task.id));
+    const report = join(home.paths.areaDir('acme', 'gallery'), 'report.md');
+    writeFileSync(report, 'The report');
+    mkdirSync(home.paths.runDir, { recursive: true });
+    writeFileSync(home.paths.activityFile(id), `${JSON.stringify({ hook_event_name: FILE_WRITE_EVENT, kind: 'create', file_path: report })}\n`);
+
+    await clients.saveCompany(renamed(gallery.id, 'Uploads'));
+
+    const changes = taskOutsideChanges(home.paths, home.store, home.store.readCompany('acme'), task);
+    expect(changes.folders.flatMap((folder) => folder.changes)).toEqual([{ path: join(home.paths.areaDir('acme', 'uploads'), 'report.md'), status: 'added' }]);
   });
 });
 
