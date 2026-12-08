@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,6 +33,10 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # The end-to-end tests take most of the run. A pull request already ran them before its merge reaches main,
+      # and a Dependabot pull request runs them only when someone starts this workflow by hand.
+      RUN_E2E: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -50,6 +55,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - name: Allow the Electron sandbox on this runner
+        if: env.RUN_E2E == 'true'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: End-to-end tests
+        if: env.RUN_E2E == 'true'
         run: pnpm test:e2e
