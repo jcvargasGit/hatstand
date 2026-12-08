@@ -48,13 +48,23 @@ export function AreaPage({ snapshot, company, area, onChanged, onBack, onNewTask
     { id: 'settings', label: 'Settings' },
   ];
 
-  const saveCompany = (next: Company) =>
+  const saveCompany = (next: Company, onRefused?: () => void) =>
     run(async () => {
-      await api.saveCompany(next);
+      try {
+        await api.saveCompany(next);
+      } catch (refusal) {
+        onRefused?.();
+        throw refusal;
+      }
       await onChanged();
     });
-  const saveArea = (change: Partial<Subdomain>) =>
-    saveCompany({ ...company, subdomains: company.subdomains.map((item) => (item.id === area.id ? { ...item, ...change } : item)) });
+  const saveArea = (change: Partial<Subdomain>, onRefused?: () => void) =>
+    saveCompany({ ...company, subdomains: company.subdomains.map((item) => (item.id === area.id ? { ...item, ...change } : item)) }, onRefused);
+  const rename = () => {
+    const next = name.trim();
+    if (next && next !== area.name) void saveArea({ name: next }, () => setName(area.name));
+    else setName(area.name);
+  };
   const saveRepositories = (repoIds: string[]) =>
     saveCompany({
       ...company,
@@ -177,11 +187,12 @@ export function AreaPage({ snapshot, company, area, onChanged, onBack, onNewTask
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                onBlur={() => {
-                  if (name.trim() && name !== area.name) void saveArea({ name: name.trim() });
-                }}
+                onBlur={rename}
               />
             </label>
+            <p className="hint">
+              The files of this area are in <code>areas/{areaFolder(area)}</code>. Renaming the area renames that folder too, so stop its sessions first.
+            </p>
             <div className="stacked-field">
               <span>What this area is</span>
               <MarkdownField

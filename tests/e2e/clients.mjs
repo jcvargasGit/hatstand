@@ -262,6 +262,25 @@ try {
   await page.getByLabel('Link address').fill('guia.acme.dev');
   await page.getByRole('button', { name: 'Add link' }).click();
   await page.getByText('https://guia.acme.dev').waitFor();
+
+  // Renaming the area renames its folder, and its documents stay with it.
+  const areaFolderNow = async () => (await invoke('getSnapshot')).companies.find((item) => item.id === platform.id).subdomains.find((item) => item.id === project.id).folder;
+  const renameArea = async (name, folder) => {
+    await page.getByRole('tab', { name: 'Settings' }).last().click();
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await page.getByRole('textbox', { name: 'Name', exact: true }).blur();
+    await until(async () => (await areaFolderNow()) === folder, `the folder of the area to be ${folder}`);
+    await page.getByText(`areas/${folder}`).waitFor();
+  };
+  await renameArea('Reportes del campo', 'reportes-del-campo');
+  const renamedFolder = join(home, 'companies', platform.id, 'areas', 'reportes-del-campo');
+  assert.ok(!existsSync(projectFolder), 'The folder with the old name is gone.');
+  assert.ok(readFileSync(join(renamedFolder, 'Instructions.md'), 'utf8').includes('Leer la guia antes de empezar.'), 'The files of a renamed area keep their content.');
+  await page.getByRole('tab', { name: 'Documents' }).last().click();
+  await page.getByRole('button', { name: 'Reporte 12.md' }).waitFor();
+  await renameArea('Reportes de campo', 'reportes-de-campo');
+  assert.ok(existsSync(join(projectFolder, 'Reporte 12.md')), 'Renaming it back brings the folder back.');
+
   await page.getByRole('tab', { name: /^Tasks/ }).last().click();
 
   await page.getByRole('button', { name: 'New task' }).last().click();

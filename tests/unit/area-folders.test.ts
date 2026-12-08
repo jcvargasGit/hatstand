@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrateClientFolders, needsFolderMigration, OLD_PROJECT_STARTER_FILES } from '../../src/main/area-migration';
 import { fingerprintText } from '../../src/main/guard/fingerprints';
 import { buildFingerprints } from '../../src/main/guard/service';
+import { recordOutsideChanges, taskOutsideChanges } from '../../src/main/outside-changes';
 import { dataPaths, type DataPaths } from '../../src/main/paths';
+import { workingDirFor } from '../../src/main/task-folders';
 import { AREA_STARTER_FILES, Store, withFileLock } from '../../src/main/store';
-import { placeAreaFolders, withCoreArea } from '../../src/shared/areas';
+import { areaFolder, duplicateAreaName, placeAreaFolders, renamedAreas, withCoreArea } from '../../src/shared/areas';
 import { hasWorkspace } from '../../src/shared/readiness';
 import { parseIssueReference } from '../../src/shared/issue-reference';
-import { companySchema, type Subdomain } from '../../src/shared/schemas';
+import { companySchema, type Session, type Subdomain } from '../../src/shared/schemas';
 
 let dir: string;
 let paths: DataPaths;
@@ -56,6 +58,35 @@ describe('area folder names', () => {
     expect(moves).toEqual([{ from: UUID_A, to: 'uploads-2' }]);
   });
 
+  it('gives a renamed area the folder of its new name, and moves the one it had', () => {
+    const disk = new Set(['gallery', 'core']);
+    const { areas, moves } = placeAreaFolders([area('g', 'Uploads', 'gallery'), area('c', 'Core', 'core')], (folder) => disk.has(folder), [area('g', 'Gallery', 'gallery'), area('c', 'Core', 'core')]);
+    expect(areas.map((item) => item.folder)).toEqual(['uploads', 'core']);
+    expect(moves).toEqual([{ from: 'gallery', to: 'uploads' }]);
+  });
+
+  it('keeps the folder when the new name only changes capital letters or punctuation', () => {
+    const saved = [area('g', 'Gallery', 'gallery')];
+    expect(placeAreaFolders([area('g', 'GALLERY!', 'gallery')], () => true, saved)).toEqual({ areas: [area('g', 'GALLERY!', 'gallery')], moves: [] });
+    expect(renamedAreas(saved, [area('g', 'GALLERY!', 'gallery')])).toEqual([]);
+    expect(renamedAreas(saved, [area('g', 'Uploads', 'gallery')]).map((item) => item.id)).toEqual(['g']);
+  });
+
+  it('never gives a renamed area a folder that another area or anything else uses', () => {
+    const saved = [area('g', 'Gallery', 'gallery'), area('u', 'Uploads', 'uploads')];
+    const disk = new Set(['gallery', 'uploads', 'uploads-2']);
+    const { areas, moves } = placeAreaFolders([area('g', 'Uploads!', 'gallery'), area('u', 'Uploads', 'uploads')], (folder) => disk.has(folder), saved);
+    expect(areas.map((item) => item.folder)).toEqual(['uploads-3', 'uploads']);
+    expect(moves).toEqual([{ from: 'gallery', to: 'uploads-3' }]);
+  });
+
+  it('finds a rename to the name of another area, but not areas that already share a name', () => {
+    const saved = [area('g', 'Gallery'), area('u', 'Uploads'), area('v', 'uploads')];
+    expect(duplicateAreaName(saved, [area('g', ' uploads '), area('u', 'Uploads'), area('v', 'uploads')])?.id).toBe('g');
+    expect(duplicateAreaName(saved, [area('g', 'Gallery'), area('u', 'UPLOADS'), area('v', 'uploads')])).toBeUndefined();
+    expect(duplicateAreaName(saved, [area('g', 'gallery'), area('u', 'Uploads'), area('v', 'uploads')])).toBeUndefined();
+  });
+
   it('rejects a folder that could leave the areas folder', () => {
     expect(() => companySchema.parse({ id: 'c', name: 'C', color: '#112233', subdomains: [area('a', 'A', '../x')] })).toThrow();
   });
@@ -90,14 +121,121 @@ describe('areas in the store', () => {
     expect(readFileSync(join(paths.areaDir(client.id, 'core'), 'Instructions.md'), 'utf8')).toBe(AREA_STARTER_FILES['Instructions.md']);
   });
 
-  it('keeps the folder when an area is renamed', () => {
+  const renameArea = (clientId: string, areaId: string, name: string) => {
+    const company = store.readCompany(clientId);
+    return store.saveCompany({ ...company, subdomains: company.subdomains.map((item) => (item.id === areaId ? { ...item, name } : item)) });
+  };
+  const folderOf = (clientId: string, areaId: string) => {
+    const found = store.readCompany(clientId).subdomains.find((item) => item.id === areaId);
+    if (!found) throw new Error('The area is gone.');
+    return paths.areaDir(clientId, areaFolder(found));
+  };
+
+  it('moves the folder with its files when an area is renamed', () => {
     const client = store.createCompany('Acme', '#112233');
     const gallery = store.createArea(client.id, 'Gallery');
-    expect(gallery.folder).toBe('gallery');
-    const company = store.readCompany(client.id);
-    store.saveCompany({ ...company, subdomains: company.subdomains.map((item) => (item.id === gallery.id ? { ...item, name: 'Uploads' } : item)) });
-    expect(store.readCompany(client.id).subdomains.find((item) => item.id === gallery.id)?.folder).toBe('gallery');
-    expect(existsSync(paths.areaDir(client.id, 'uploads'))).toBe(false);
+    writeFileSync(join(paths.areaDir(client.id, 'gallery'), 'Notes.md'), 'My own notes');
+    mkdirSync(join(paths.areaDir(client.id, 'gallery'), 'reports'));
+    writeFileSync(join(paths.areaDir(client.id, 'gallery'), 'reports', 'march.md'), 'March');
+
+    renameArea(client.id, gallery.id, 'Uploads');
+
+    expect(folderOf(client.id, gallery.id)).toBe(paths.areaDir(client.id, 'uploads'));
+    expect(readFileSync(join(folderOf(client.id, gallery.id), 'Notes.md'), 'utf8')).toBe('My own notes');
+    expect(readFileSync(join(folderOf(client.id, gallery.id), 'reports', 'march.md'), 'utf8')).toBe('March');
+    expect(readdirSync(paths.areasDir(client.id)).sort()).toEqual(['core', 'uploads']);
+  });
+
+  it('keeps the folder when a rename gives the same folder name, or when something else is saved', () => {
+    const client = store.createCompany('Acme', '#112233');
+    const gallery = store.createArea(client.id, 'Gallery');
+    renameArea(client.id, gallery.id, 'GALLERY!');
+    store.saveCompany({ ...store.readCompany(client.id), color: '#445566' });
+    expect(folderOf(client.id, gallery.id)).toBe(paths.areaDir(client.id, 'gallery'));
+    expect(readdirSync(paths.areasDir(client.id)).sort()).toEqual(['core', 'gallery']);
+  });
+
+  it('never overwrites or merges the folder of another area, or a folder that is not an area', () => {
+    const client = store.createCompany('Acme', '#112233');
+    const gallery = store.createArea(client.id, 'Gallery');
+    const uploads = store.createArea(client.id, 'Uploads');
+    writeFileSync(join(paths.areaDir(client.id, 'gallery'), 'Notes.md'), 'Gallery notes');
+    writeFileSync(join(paths.areaDir(client.id, 'uploads'), 'Notes.md'), 'Uploads notes');
+    mkdirSync(paths.areaDir(client.id, 'uploads-2'));
+    writeFileSync(join(paths.areaDir(client.id, 'uploads-2'), 'kept.md'), 'Not an area');
+
+    renameArea(client.id, gallery.id, 'Uploads!');
+
+    expect(folderOf(client.id, gallery.id)).toBe(paths.areaDir(client.id, 'uploads-3'));
+    expect(readFileSync(join(paths.areaDir(client.id, 'uploads-3'), 'Notes.md'), 'utf8')).toBe('Gallery notes');
+    expect(readFileSync(join(folderOf(client.id, uploads.id), 'Notes.md'), 'utf8')).toBe('Uploads notes');
+    expect(readdirSync(paths.areaDir(client.id, 'uploads-2'))).toEqual(['kept.md']);
+  });
+
+  it('refuses the name of another area, and moves nothing', () => {
+    const client = store.createCompany('Acme', '#112233');
+    const gallery = store.createArea(client.id, 'Gallery');
+    store.createArea(client.id, 'Uploads');
+    expect(() => renameArea(client.id, gallery.id, 'uploads')).toThrow('Another area of Acme is already called uploads. Choose another name.');
+    expect(store.readCompany(client.id).subdomains.map((item) => item.name)).toEqual(['Core', 'Gallery', 'Uploads']);
+    expect(readdirSync(paths.areasDir(client.id)).sort()).toEqual(['core', 'gallery', 'uploads']);
+  });
+
+  it('renames the folder of the default area, which stays the default', () => {
+    const client = store.createCompany('Acme', '#112233');
+    const coreId = client.defaultAreaId ?? '';
+    writeFileSync(join(paths.areaDir(client.id, 'core'), 'Tips.md'), 'A tip');
+    const saved = renameArea(client.id, coreId, 'Everything else');
+    expect(saved.defaultAreaId).toBe(coreId);
+    expect(saved.subdomains).toHaveLength(1);
+    expect(readFileSync(join(paths.areaDir(client.id, 'everything-else'), 'Tips.md'), 'utf8')).toBe('A tip');
+    expect(store.createTask({ companyId: client.id, title: 'Anything' }).subdomainId).toBe(coreId);
+    expect(readdirSync(paths.areasDir(client.id))).toEqual(['everything-else']);
+  });
+
+  it('leaves the folder where it was when the client cannot be saved', () => {
+    const client = store.createCompany('Acme', '#112233');
+    const gallery = store.createArea(client.id, 'Gallery');
+    chmodSync(paths.company(client.id), 0o500);
+    try {
+      expect(() => renameArea(client.id, gallery.id, 'Uploads')).toThrow();
+    } finally {
+      chmodSync(paths.company(client.id), 0o700);
+    }
+    expect(folderOf(client.id, gallery.id)).toBe(paths.areaDir(client.id, 'gallery'));
+    expect(readdirSync(paths.areasDir(client.id)).sort()).toEqual(['core', 'gallery']);
+  });
+
+  it('keeps a session and the changes of a task pointing to the folder after a rename', () => {
+    const client = store.saveCompany({ ...store.createCompany('Acme', '#112233'), hasCode: false });
+    const gallery = store.createArea(client.id, 'Gallery');
+    const task = store.createTask({ companyId: client.id, title: 'Monthly report', subdomainId: gallery.id });
+    const other = store.createTask({ companyId: client.id, title: 'Anything' });
+    const session = (id: string, taskId: string, cwd: string): Session => ({ id, taskId, companyId: client.id, accountId: 'account', cwd, state: 'stopped', startedAt: 'x', updatedAt: 'x' });
+    const before = store.readCompany(client.id);
+    store.saveSession(session(UUID_A, task.id, workingDirFor(paths, before, task)));
+    store.saveSession(session(UUID_B, other.id, workingDirFor(paths, before, other)));
+    const report = join(paths.areaDir(client.id, 'gallery'), 'report.md');
+    writeFileSync(report, 'The report');
+    recordOutsideChanges(paths, task.id, { changes: [{ path: report, status: 'added' }], folders: [paths.areaDir(client.id, 'gallery')], truncated: false });
+    writeFileSync(paths.turnSnapshotFile(UUID_A), JSON.stringify({ taskId: task.id, folders: [paths.areaDir(client.id, 'gallery')], snapshot: { since: 0, files: { [report]: { mtimeMs: 1, size: 1 } }, repos: [], truncated: false } }));
+
+    renameArea(client.id, gallery.id, 'Uploads');
+
+    const after = store.readCompany(client.id);
+    const moved = store.readSession(UUID_A);
+    expect(moved).toMatchObject({ cwd: paths.areaDir(client.id, 'uploads'), newConversation: true });
+    expect(moved?.cwd).toBe(workingDirFor(paths, after, task));
+    expect(existsSync(moved?.cwd ?? '')).toBe(true);
+    expect(store.readSession(UUID_B)).toMatchObject({ cwd: paths.areaDir(client.id, 'core') });
+    expect(store.readSession(UUID_B)?.newConversation).toBeUndefined();
+
+    const changes = taskOutsideChanges(paths, store, after, task);
+    expect(changes.folders).toEqual([{ folder: paths.areaDir(client.id, 'uploads'), changes: [{ path: join(paths.areaDir(client.id, 'uploads'), 'report.md'), status: 'added' }] }]);
+    expect(existsSync(changes.folders[0]?.changes[0]?.path ?? '')).toBe(true);
+    const turn = JSON.parse(readFileSync(paths.turnSnapshotFile(UUID_A), 'utf8')) as { folders: string[]; snapshot: { files: Record<string, unknown> } };
+    expect(turn.folders).toEqual([paths.areaDir(client.id, 'uploads')]);
+    expect(Object.keys(turn.snapshot.files)).toEqual([join(paths.areaDir(client.id, 'uploads'), 'report.md')]);
   });
 
   it('puts every task in an area, Core when none is chosen', () => {
