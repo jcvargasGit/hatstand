@@ -6,8 +6,11 @@ import { choicesOf, newTaskChoices } from './task-form';
 
 type Clients = Pick<Snapshot, 'accounts' | 'companies'>;
 
-/** The form of a new task before anything is written. A guide given here counts as chosen, and an empty one means no guide. */
-export function startDraft(snapshot: Clients, companyId: string, areaId?: string, playbookId?: string): NewTaskDraft {
+/**
+ * The form of a new task before anything is written. A guide given here counts as chosen, and an empty one means no guide.
+ * With `parentId`, the task will be a subtask of that epic.
+ */
+export function startDraft(snapshot: Clients, companyId: string, areaId?: string, playbookId?: string, parentId?: string): NewTaskDraft {
   return {
     ...newTaskChoices(snapshot, companyId, areaId),
     title: '',
@@ -15,6 +18,7 @@ export function startDraft(snapshot: Clients, companyId: string, areaId?: string
     playbookId: playbookId ?? '',
     guideChosen: playbookId !== undefined,
     areaChosen: Boolean(areaId),
+    ...(parentId ? { parentId } : {}),
   };
 }
 
@@ -33,6 +37,7 @@ export function draftFromIdea(task: Task, snapshot: Clients): NewTaskDraft {
       areaChosen: task.draft.areaChosen,
       draftId: task.id,
       suggestionKey: task.draft.suggestionKey,
+      parentId: task.parentId,
     };
   }
   return {
@@ -42,6 +47,7 @@ export function draftFromIdea(task: Task, snapshot: Clients): NewTaskDraft {
     guideChosen: task.guide !== undefined,
     areaChosen: task.subdomainId !== undefined,
     ideaId: task.id,
+    parentId: task.parentId,
   };
 }
 

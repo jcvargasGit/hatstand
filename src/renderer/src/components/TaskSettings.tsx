@@ -4,6 +4,7 @@ import type { Company, Task, TaskPatch } from '../../../shared/schemas';
 import { TASK_TYPE_CHOICES, taskTypeName, taskTypeOf } from '../../../shared/task-types';
 import { choicesOf, type TaskChoices } from '../lib/task-form';
 import { ChangeClient } from './ChangeClient';
+import { EpicSelect } from './EpicSelect';
 import { GuideStepSelect } from './GuideStepSelect';
 import { TaskForm } from './TaskForm';
 import { TaskIssueLink } from './TaskIssueLink';
@@ -72,6 +73,7 @@ export function TaskSettings({ snapshot, task, company, playbooks, isLive, effec
                 ))}
               </select>
             </label>
+            <EpicSelect task={task} tasks={snapshot.tasks} onChange={(parentId) => patch({ parentId })} />
             <TaskIssueLink task={task} onChanged={onChanged} />
           </TaskSettingsFields>
         }

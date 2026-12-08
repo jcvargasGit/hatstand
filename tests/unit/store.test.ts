@@ -400,6 +400,81 @@ describe('moving a task that was not started to another client', () => {
   });
 });
 
+describe('epics and subtasks', () => {
+  const setup = () => {
+    const acme = store.createCompany('Acme', '#112233');
+    const epic = store.createTask({ companyId: acme.id, title: 'Epic' });
+    const subtask = store.createTask({ companyId: acme.id, title: 'Subtask', parentId: epic.id });
+    const free = store.createTask({ companyId: acme.id, title: 'Free' });
+    return { acme, epic, subtask, free };
+  };
+  const fileOf = (task: { companyId: string; id: string }) => readFileSync(paths.taskFile(task.companyId, task.id), 'utf8');
+
+  it('loads a task saved before epics existed, and one whose epic is gone as a task with no epic', () => {
+    const acme = store.createCompany('Acme', '#112233');
+    const old = store.createTask({ companyId: acme.id, title: 'Saved before epics' });
+    const orphan = store.createTask({ companyId: acme.id, title: 'Its epic was deleted' });
+    expect(JSON.parse(fileOf(old))).not.toHaveProperty('parentId');
+    writeFileSync(paths.taskFile(acme.id, orphan.id), JSON.stringify({ ...JSON.parse(fileOf(orphan)), parentId: 'a-task-that-is-gone' }));
+
+    const listed = store.listTasks(acme.id);
+    expect(listed.map((task) => task.title).sort()).toEqual(['Its epic was deleted', 'Saved before epics']);
+    expect(listed.map((task) => task.parentId)).toEqual([undefined, undefined]);
+    expect(store.findTask(orphan.id).parentId).toBeUndefined();
+  });
+
+  it('saves the epic of a task, changes it, and removes it with an empty value', () => {
+    const { acme, epic, subtask, free } = setup();
+    expect(store.findTask(subtask.id).parentId).toBe(epic.id);
+    expect(store.updateTask(subtask.id, { title: 'Renamed' }).parentId).toBe(epic.id);
+    expect(store.updateTask(subtask.id, { parentId: free.id }).parentId).toBe(free.id);
+    expect(store.updateTask(subtask.id, { parentId: '' }).parentId).toBeUndefined();
+    expect(JSON.parse(fileOf({ companyId: acme.id, id: subtask.id }))).not.toHaveProperty('parentId');
+  });
+
+  it('refuses an update that breaks a rule, and leaves the file as it was', () => {
+    const { epic, subtask, free } = setup();
+    const globex = store.createCompany('Globex', '#445566');
+    const elsewhere = store.createTask({ companyId: globex.id, title: 'Elsewhere' });
+    const idea = store.createTask({ companyId: 'acme', title: 'Idea' }, undefined, 'idea');
+    const before = fileOf(free);
+    const epicBefore = fileOf(epic);
+
+    expect(() => store.updateTask(free.id, { parentId: subtask.id })).toThrow('A subtask cannot be an epic. Subtasks go one level deep.');
+    expect(() => store.updateTask(free.id, { parentId: free.id })).toThrow('A task cannot be its own epic.');
+    expect(() => store.updateTask(free.id, { parentId: elsewhere.id })).toThrow('An epic and its subtasks belong to the same client.');
+    expect(() => store.updateTask(free.id, { parentId: idea.id })).toThrow('A backlog item cannot be an epic. Make it a task first.');
+    expect(() => store.updateTask(free.id, { parentId: 'no-such-task' })).toThrow('This epic no longer exists.');
+    expect(() => store.updateTask(epic.id, { parentId: free.id })).toThrow('A task with subtasks cannot be a subtask. Subtasks go one level deep.');
+    expect(fileOf(free)).toBe(before);
+    expect(fileOf(epic)).toBe(epicBefore);
+  });
+
+  it('refuses a new task whose epic breaks a rule, and creates nothing', () => {
+    const { acme, subtask } = setup();
+    const count = store.listTasks(acme.id).length;
+    expect(() => store.createTask({ companyId: acme.id, title: 'Too deep', parentId: subtask.id })).toThrow('A subtask cannot be an epic. Subtasks go one level deep.');
+    expect(() => store.createTask({ companyId: acme.id, title: 'No epic', parentId: 'no-such-task' })).toThrow('This epic no longer exists.');
+    expect(store.listTasks(acme.id)).toHaveLength(count);
+  });
+
+  it('keeps an epic with subtasks out of the backlog, and lets a subtask go there', () => {
+    const { epic, subtask } = setup();
+    expect(() => store.updateTask(epic.id, { status: 'idea' })).toThrow('This task has subtasks, so it cannot go back to the backlog. Remove them from the epic first.');
+    expect(store.findTask(epic.id).status).toBe('todo');
+    expect(store.updateTask(subtask.id, { status: 'idea' })).toMatchObject({ status: 'idea', parentId: epic.id });
+  });
+
+  it('moves a subtask to another client without its epic, and keeps an epic with subtasks where it is', () => {
+    const { epic, subtask } = setup();
+    const globex = store.createCompany('Globex', '#445566');
+    expect(() => store.moveTask(epic.id, globex.id, {})).toThrow('This task has subtasks, so it stays with its client. Remove them from the epic first.');
+    expect(store.moveTask(subtask.id, globex.id, {}).parentId).toBeUndefined();
+    expect(store.findTask(subtask.id)).toMatchObject({ companyId: globex.id });
+    expect(store.moveTask(epic.id, globex.id, {}).companyId).toBe(globex.id);
+  });
+});
+
 describe('SecretStore', () => {
   it('never writes plain values and keeps clients apart', () => {
     const secrets = new SecretStore(paths, reversingCipher);

@@ -413,6 +413,59 @@ describe('TaskPanel', () => {
   });
 });
 
+describe('the task panel of an epic', () => {
+  const epic = task({ id: 'epic', title: 'Better backlog', status: 'doing' });
+  const open = task({ id: 'open', title: 'Search', parentId: 'epic' });
+  const done = task({ id: 'done', title: 'Links', parentId: 'epic', status: 'done' });
+  const renderEpic = (subtasks: Task[] = [open, done]) =>
+    render(<TaskPanel snapshot={snapshot([epic, ...subtasks])} task={epic} onChanged={vi.fn(async () => {})} onOpenClient={vi.fn()} onSentBack={vi.fn()} />);
+
+  it('says that deleting it deletes its subtasks', async () => {
+    renderEpic();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('alert').textContent).toContain('This epic has 2 subtasks. They are deleted with it');
+    expect(invoke).not.toHaveBeenCalledWith('deleteTask', 'epic');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete task' }));
+    expect(invoke).toHaveBeenCalledWith('deleteTask', 'epic');
+  });
+
+  it('asks before closing it while a subtask is open, and closes it on confirm', async () => {
+    renderEpic();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    expect(screen.getByRole('alert').textContent).toContain('This epic has 1 subtask still open. It is marked done with it.');
+    expect(invoke).not.toHaveBeenCalledWith('updateTask', 'epic', { status: 'done' });
+    await userEvent.click(screen.getByRole('button', { name: 'Mark done anyway' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('updateTask', 'epic', { status: 'done' }));
+  });
+
+  it('says nothing about subtasks when every subtask is closed', async () => {
+    renderEpic([done]);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    expect(screen.queryByText(/This epic has/)).toBeNull();
+  });
+
+  it('asks before archiving it with its subtasks, and cancel archives nothing', async () => {
+    renderEpic();
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(screen.getByRole('alert').textContent).toContain('This epic has 2 subtasks. They are archived with it.');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(invoke).not.toHaveBeenCalledWith('updateTask', 'epic', expect.anything());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archive with its subtasks' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('updateTask', 'epic', { archivedAt: expect.any(String) }));
+  });
+
+  it('sets the epic of a task from its settings', async () => {
+    const free = task({ id: 'free', title: 'Gallery' });
+    render(<TaskPanel snapshot={snapshot([{ ...epic, number: 12 }, free])} task={free} onChanged={vi.fn(async () => {})} onOpenClient={vi.fn()} onSentBack={vi.fn()} />);
+    await userEvent.click(screen.getByRole('tab', { name: /Task settings/ }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Epic/ }), 'acme#12 Better backlog');
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('updateTask', 'free', { parentId: 'epic' }));
+  });
+});
+
 describe('Sidebar', () => {
   const layout = (overrides: Partial<SidebarLayout> = {}): SidebarLayout => ({
     collapsed: false,

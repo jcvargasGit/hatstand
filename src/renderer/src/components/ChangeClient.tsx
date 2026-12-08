@@ -35,7 +35,7 @@ export function ChangeClient({ snapshot, task, onChanged }: ChangeClientProps) {
       </label>
       {chosen && (
         <p className="client-change-confirm" role="alert">
-          <span>{clientChangeMessage(change, chosen)}</span>
+          <span>{clientChangeMessage(change, chosen, task.parentId !== undefined)}</span>
           <button
             disabled={busy}
             onClick={() =>
