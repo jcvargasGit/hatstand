@@ -32,7 +32,9 @@ pnpm test
 pnpm test:e2e   # builds and drives the real app with a hidden window, throwaway data and a fake agent
 ```
 
-CI runs these on macOS and Linux. To run the end-to-end tests on a Linux machine, see [Getting started](docs/getting-started.md#run-the-end-to-end-tests-on-linux).
+CI runs the first three on macOS and Linux. It runs the end-to-end tests on Linux for every pull request, except those Dependabot opens. It does not run them again when the merge reaches `main`, so run them yourself before you push to `main` without a pull request. To run them in CI by hand, for example on a Dependabot branch, use `gh workflow run CI --ref <branch>`.
+
+To run the end-to-end tests on a Linux machine, see [Getting started](docs/getting-started.md#run-the-end-to-end-tests-on-linux).
 
 ## Code rules
 
