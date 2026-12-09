@@ -2,7 +2,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { join } from 'node:path';
 import { areaFolder, defaultArea } from '../shared/areas';
 import type { Company } from '../shared/schemas';
-import type { DataPaths } from './paths';
+import { isTaskFile, type DataPaths } from './paths';
 import type { Store } from './store';
 
 const PRIVATE_DIR = 0o700;
@@ -20,7 +20,7 @@ function hasTaskWithoutArea(paths: DataPaths, companyId: string): boolean {
   const dir = paths.tasksDir(companyId);
   if (!existsSync(dir)) return false;
   return readdirSync(dir)
-    .filter((name) => name.endsWith('.json'))
+    .filter(isTaskFile)
     .some((name) => {
       try {
         return !(JSON.parse(readFileSync(join(dir, name), 'utf8')) as { subdomainId?: unknown }).subdomainId;
