@@ -23,7 +23,7 @@ import {
 import { preferencesSchema, type Preferences } from '../shared/schemas';
 import { DEFAULT_FLAGS } from '../shared/task-flags';
 import { parseTaskNotes, withNotesStatus } from '../shared/task-notes';
-import type { DataPaths } from './paths';
+import { isTaskFile, type DataPaths } from './paths';
 import type { DownloadedPhoto } from './photos';
 import { isStarterInstructions, KNOWLEDGE_README, STARTER_INSTRUCTIONS } from './starter-files';
 import { countFolderFiles, withFolderHistory } from './active-folders';
@@ -382,7 +382,7 @@ export class Store {
   }
 
   listTasks(companyId: string): Task[] {
-    const tasks = listFiles(this.paths.tasksDir(companyId), '.json').map((name) =>
+    const tasks = listFiles(this.paths.tasksDir(companyId), '.json').filter(isTaskFile).map((name) =>
       taskSchema.parse(withProjectIds(JSON.parse(readFileSync(`${this.paths.tasksDir(companyId)}/${name}`, 'utf8')))),
     );
     const placed = tasks.some((task) => !task.subdomainId) ? this.placeTasksInDefaultArea(companyId, tasks) : tasks;

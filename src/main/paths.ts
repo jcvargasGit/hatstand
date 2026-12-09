@@ -58,6 +58,9 @@ export function resolveUserPath(raw: string, kind: 'directory' | 'file', home = 
   return path;
 }
 
+/** A task is saved as <id>.json. A session can save <id>.<name>.json beside it, which is a document of the task. */
+export const isTaskFile = (name: string): boolean => name.endsWith('.json') && name.indexOf('.') === name.length - '.json'.length;
+
 export type DataPaths = ReturnType<typeof dataPaths>;
 
 export function dataPaths(home: string) {

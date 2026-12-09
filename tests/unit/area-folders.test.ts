@@ -320,6 +320,14 @@ describe('moving today’s folders', () => {
     expect(existsSync(join(paths.backupsDir, 'folders-second'))).toBe(false);
   });
 
+  it('makes no backup for a JSON document that a session saved beside a task', () => {
+    writeOldClient();
+    migrateClientFolders(store, paths, 'acme', 'first');
+    writeFileSync(join(paths.tasksDir('acme'), 't1.export.json'), '[{"row":1}]');
+    expect(migrateClientFolders(store, paths, 'acme', 'second').backup).toBeUndefined();
+    expect(store.listTasks('acme').map((task) => task.id)).toEqual(['t1']);
+  });
+
   it('finishes a migration that stopped after moving a folder', () => {
     writeOldClient();
     renameSync(join(paths.areasDir('acme'), UUID_A), join(paths.areasDir('acme'), 'side-project'));

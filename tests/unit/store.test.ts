@@ -41,6 +41,13 @@ describe('the documents an agent saves for a task', () => {
     expect(store.listTaskOutputs(task).map((output) => output.name)).toEqual(['report.md']);
   });
 
+  it('does not read a JSON document of a task as a task', () => {
+    const { task, file } = setup();
+    writeFileSync(file(`${task.id}.export.json`), '[{"row":1}]');
+    expect(store.listTasks(task.companyId).map((item) => item.id)).toEqual([task.id]);
+    expect(store.snapshot().tasks).toHaveLength(1);
+  });
+
   it('only opens files of that list', () => {
     const { task, file } = setup();
     writeFileSync(file(`${task.id}.report.md`), 'report');
