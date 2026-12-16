@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import type { HatstandApi } from '@hatstand/contract/api';
 import { removeClient } from '../core/client-removal';
-import { openClientWorkspace } from '../core/editor';
 import { recordToolWrites } from '../core/outside-changes';
 import { prepareCloneDir } from '../core/paths';
 import { downloadPhoto } from '../core/photos';
@@ -22,7 +21,6 @@ export type ClientService = Pick<
   | 'archiveClient'
   | 'restoreClient'
   | 'removeClient'
-  | 'openClientInEditor'
   | 'createArea'
   | 'deleteArea'
 >;
@@ -32,7 +30,7 @@ export type ClientServiceDeps = {
   copies: CodeCopies;
 };
 
-export function createClientService({ store, paths, tools, emit, userHome, fetch, safeMode, lanes }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
+export function createClientService({ store, paths, emit, userHome, fetch, safeMode, lanes }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
   return {
     createCompany: async (name, color, origin) => store.createCompany(name, color, origin),
     saveCompany: async (company) => {
@@ -75,10 +73,6 @@ export function createClientService({ store, paths, tools, emit, userHome, fetch
         emit('state-changed', null);
         return report;
       }),
-    openClientInEditor: async (companyId) => {
-      store.ensureClientFolders(companyId);
-      return openClientWorkspace(paths, store.readCompany(companyId), tools.path);
-    },
     createArea: async (companyId, name) => {
       const area = store.createArea(companyId, name);
       emit('state-changed', null);

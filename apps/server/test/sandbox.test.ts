@@ -24,7 +24,7 @@ describe('the sandbox', () => {
     const baseDir = join(world.userHome, 'code');
     const results = await server.ask<CloneProgress[]>('downloadRepos', { ...ofAcme, baseDir, repoPaths: ['api', 'web'] });
     expect(results.map(({ path, state }) => `${path} ${state}`).sort()).toEqual(['api cloned', 'web cloned']);
-    expect(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: join(baseDir, 'api'), encoding: 'utf8', env: { PATH: world.ports.tools?.path } }).trim()).toBe('https://github.com/acme/api.git');
+    expect(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: join(baseDir, 'api'), encoding: 'utf8', env: { PATH: world.ports.tools.path } }).trim()).toBe('https://github.com/acme/api.git');
     const links = await server.ask<Record<string, string>>('repositoryLinks', ofAcme);
     expect(Object.values(links)).toContain('https://github.com/acme/api');
 
@@ -66,7 +66,7 @@ describe('the sandbox', () => {
     await server.ask('connectGitSource', { ...ofAcme, source: GITHUB, token: 'sandbox-good' });
     const baseDir = join(world.userHome, 'code');
     await server.ask('downloadRepos', { ...ofAcme, baseDir, repoPaths: ['api'] });
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: join(baseDir, 'api'), stdio: 'pipe', env: { PATH: world.ports.tools?.path, HOME: world.userHome } });
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: join(baseDir, 'api'), stdio: 'pipe', env: { PATH: world.ports.tools.path, HOME: world.userHome } });
     git('switch', '-qc', 'feat');
     writeFileSync(join(baseDir, 'api', 'new.txt'), 'new');
     git('add', '.');
@@ -80,7 +80,7 @@ describe('the sandbox', () => {
     await expect(world.ports.fetch('https://example.org/data')).rejects.toThrow('does not emulate https://example.org');
     const answer = await server.ask<CloneProgress>('downloadRepoByLink', { ...ofAcme, link: 'https://github.com/someone/else', baseDir: join(world.userHome, 'code') });
     expect(answer.state).toBe('failed');
-    expect(() => execFileSync('git', ['ls-remote', 'https://example.org/a.git'], { stdio: 'pipe', env: { PATH: world.ports.tools?.path } })).toThrow(/not allowed/);
+    expect(() => execFileSync('git', ['ls-remote', 'https://example.org/a.git'], { stdio: 'pipe', env: { PATH: world.ports.tools.path } })).toThrow(/not allowed/);
   });
 
   it('keeps its data when it starts again, and starts over when asked', async () => {

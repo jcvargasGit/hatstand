@@ -290,4 +290,4 @@ These do not exist today. They bring the total to 136.
 | `listDevices` | 2 | None | Yes | `[{ id, name, createdAt, lastUsedAt, current }]`. Never a token. |
 | `createPairingCode` | 2 | None | No | `{ code, link, expiresAt }`. |
 | `removeDevice` | 2 | `deviceId`: UUID | No | Nothing. Closes the connections of that device at once. |
-| `computerFeatures` | W3 | None | Yes | `{ platform, keychain, desktopSession, editor, agents, git, safeMode }`. What is missing has the reason. |
+| `computerFeatures` | 6 | None | Yes | `{ platform, keychain, desktopSession, editor, agents, git, safeMode }`. What is missing has the reason. |

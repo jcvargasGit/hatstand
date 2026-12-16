@@ -2,11 +2,15 @@
 import { homedir } from 'node:os';
 import { readSettings, sandboxHome } from '../config';
 import { devicesCommand, pairCommand, tokenCommand } from './devices';
+import { probeShellTools } from '../core/shell';
+import { readFeatures } from '../platform/features';
+import { describeFeatures } from './check';
 import { findServer } from './running';
 
 const COMMANDS: Record<string, (args: string[]) => Promise<string>> = {
   token: async () => tokenCommand(runningServer()),
   pair: async () => pairCommand(runningServer()),
+  check: async () => describeFeatures(readFeatures({ tools: await probeShellTools(), safeMode: readSettings(process.env, homedir()).safeMode })),
   devices: async (args) => devicesCommand(runningServer(), args),
 };
 

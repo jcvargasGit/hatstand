@@ -34,6 +34,10 @@ Any other token is rejected.
 - **Downloads** use the real git, from repositories on this computer. Any other address is closed.
 - **A pushed branch is a pull request.** Its check fails when the last commit says "fail", and it is merged when `main` has it.
 
+## The editor and the desktop
+
+Nothing opens. What the server would have opened is written in `log/opened.txt`, in the folder of the sandbox.
+
 ## The fake agent
 
 It is always signed in, unless there is a file named `.sandbox-signed-out` in its home folder. In a session it repeats what you type. These orders do something else:

@@ -30,6 +30,18 @@ export type Snapshot = {
 export type FolderEntry = { name: string; kind: 'directory' | 'file' };
 export type FolderListing = { path: string; parent: string | null; entries: FolderEntry[] };
 
+/** Something the computer of the server has, or why it does not. */
+export type Feature = { ok: true; detail?: string } | { ok: false; reason: string };
+export type ComputerFeatures = {
+  platform: 'macos' | 'linux';
+  keychain: Feature;
+  desktopSession: Feature;
+  editor: Feature;
+  agents: Record<Account['type'], Feature>;
+  git: Feature;
+  safeMode: boolean;
+};
+
 /** What opens the keys of the clients in the server. */
 export type KeyProtection = 'keychain' | 'passphrase' | 'key-file';
 /** `protection` is null before the first key. `reason` says why the keys are closed. */
@@ -376,6 +388,8 @@ export type HatstandApi = {
   suggestDescription(request: SuggestionRequest): Promise<DescriptionSuggestion>;
   cancelDescriptionSuggestion(key: string): Promise<void>;
   descriptionInstructions(companyId: string, subdomainId?: string): Promise<string>;
+  /** What the computer of the server has, and why something is missing. */
+  computerFeatures(): Promise<ComputerFeatures>;
   listDevices(): Promise<DeviceInfo[]>;
   createPairingCode(): Promise<PairingInvite>;
   /** The device loses its access at once, also the connections it has open. */

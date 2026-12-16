@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { METHOD_NAMES, methods } from '@hatstand/contract/methods/index';
-import { NOT_CONNECTED } from '../src/not-connected';
+import { createHatstand } from '../src/container';
+import { serverPorts } from '../src/platform/ports';
+import { makeHome } from './helpers/home';
 import { filesWithContent } from './helpers/files';
 import { startTestServer, stopServers, type TestServer } from './helpers/server';
 
@@ -41,9 +43,23 @@ describe('every method', () => {
     expect(filesWithContent(server.home.paths.companiesDir)).toEqual(before);
   });
 
-  it('that is not connected yet says so when the call is right', async () => {
-    const waiting = [...NOT_CONNECTED].filter((name) => methods[name].args.length === 0);
-    for (const name of waiting) expect(await codeOf(name, {}), name).toBe('NOT_MIGRATED');
+  it('is answered by something: none is waiting for its phase', async () => {
+    const home = makeHome();
+    const hatstand = await createHatstand({
+      home: home.paths.home,
+      userHome: home.folder('user'),
+      keys: { cipher: { encrypt: Buffer.from, decrypt: String } },
+      emit: () => {},
+      notify: () => {},
+      ...serverPorts({ path: '', nodePath: '' }),
+    });
+    hatstand.stopBackground();
+    expect(Object.keys(hatstand.api).sort()).toEqual([...METHOD_NAMES].sort());
+    home.remove();
+  });
+
+  it.each(['pickDirectory', 'pickFile'])('%s says that the page has to ask', async (name) => {
+    expect(await codeOf(name, { title: 'Choose' })).toBe('NEEDS_INTERFACE');
   });
 
   it('is in the page that describes them', async () => {

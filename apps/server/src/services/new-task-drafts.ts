@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { DraftKeeper } from '../core/draft-files';
 import type { HatstandApi } from '@hatstand/contract/api';
 import { newTaskDraftSchema, type NewTaskDraft } from '@hatstand/contract/new-task-draft';
 import type { ServiceContext } from './context';
@@ -12,9 +13,8 @@ export type NewTaskWindows = {
   close(draftId: string): void;
 };
 
-/** Tasks being written in a window of their own. The draft lives here, so closing the panel or reloading the window loses nothing. */
-export function createNewTaskDraftService({ store, emit }: Pick<ServiceContext, 'store' | 'emit'>, { windows }: { windows: NewTaskWindows }): NewTaskDraftService {
-  const drafts = new Map<string, NewTaskDraft>();
+/** Tasks being written in a window of their own. The draft is kept here, so closing the panel or reloading the window loses nothing. */
+export function createNewTaskDraftService({ store, emit }: Pick<ServiceContext, 'store' | 'emit'>, { windows, drafts = new Map<string, NewTaskDraft>() }: { windows: NewTaskWindows; drafts?: DraftKeeper }): NewTaskDraftService {
   return {
     openNewTaskWindow: async (draft) => {
       const parsed = newTaskDraftSchema.parse(draft);
@@ -32,6 +32,7 @@ export function createNewTaskDraftService({ store, emit }: Pick<ServiceContext, 
       emit('state-changed', null);
       emit('task-created', { taskId: task.id, companyId: task.companyId });
       windows.close(draftId);
+      drafts.delete(draftId);
     },
   };
 }

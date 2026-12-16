@@ -11,8 +11,6 @@ export type LogLine = { method: string; outcome: string; ms: number };
 
 export type DispatchDeps = {
   api: Partial<HatstandApi>;
-  /** The methods whose phase has not arrived. */
-  notConnected: ReadonlySet<MethodName>;
   exists: Exists;
   /** Called after a call that changed something. */
   onWrite(): void;
@@ -74,7 +72,7 @@ export function parseArguments(method: MethodName, input: unknown): Parsed {
   return { ok: true, values: results.map(({ result }) => result.data), named };
 }
 
-export function createDispatch({ api, notConnected, exists, onWrite, log, logBug }: DispatchDeps): Dispatch {
+export function createDispatch({ api, exists, onWrite, log, logBug }: DispatchDeps): Dispatch {
   const refuse = (error: CallError): Answer => ({ ok: false, error });
 
   // Everything before the handler is synchronous, so the calls of one connection start in the order they arrived.
@@ -83,7 +81,7 @@ export function createDispatch({ api, notConnected, exists, onWrite, log, logBug
     const parsed = parseArguments(method, args);
     if (!parsed.ok) return refuse(parsed.error);
     const handler = api[method] as ((...values: unknown[]) => Promise<unknown>) | undefined;
-    if (!handler || notConnected.has(method)) return refuse({ code: 'NOT_MIGRATED', message: `The server does not answer ${method} yet.` });
+    if (!handler) return refuse({ code: 'NOT_MIGRATED', message: `This server does not answer ${method}.` });
     const missing = findMissing(method, parsed.named, exists);
     if (missing) return refuse({ code: 'NOT_FOUND', message: missing });
 

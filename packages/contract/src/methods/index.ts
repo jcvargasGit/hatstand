@@ -210,6 +210,7 @@ export const methods = defineMethods({
   setStayAwake: write(arg('mode', stayAwakeModeSchema)),
   getReleaseStatus: read(),
   startRelease: write(),
+  computerFeatures: read(),
 
   // Devices that can use the server
   listDevices: read(),

@@ -1,4 +1,4 @@
-// Runs the Hatstand server and its commands: start, sandbox, pair, devices, token.
+// Runs the Hatstand server and its commands: start, sandbox, pair, devices, token, check.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';

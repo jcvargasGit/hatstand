@@ -4,6 +4,7 @@
 import type { HatstandApi } from '@hatstand/contract/api';
 import type { AgentSignIn, checkAgent } from '../core/agent-status';
 import type { BacklogChat } from '../core/backlog-chat';
+import type { DraftKeeper } from '../core/draft-files';
 import type { DescriptionSuggester } from '../core/description-suggestion';
 import type { ReviewMonitor } from '../core/review-monitor';
 import type { SessionManager } from '../core/sessions';
@@ -19,6 +20,7 @@ import { createFolderService } from './folders';
 import { createGitIdentityService } from './git-identity';
 import { createGuardService, type RepoProtection } from './guard';
 import { createGuideService } from './guides';
+import type { ComputerService } from './computer';
 import type { KeyProtectionService } from './key-protection';
 import { createNewTaskDraftService, type NewTaskWindows } from './new-task-drafts';
 import { createPlanningService } from './planning';
@@ -40,6 +42,7 @@ export const DESKTOP_METHODS = [
   'openClientFolder',
   'openTaskWorktree',
   'openLink',
+  'openClientInEditor',
   'openInEditor',
   'openTaskInEditor',
   'openClientFileInEditor',
@@ -52,7 +55,7 @@ export const DESKTOP_METHODS = [
 export type DesktopMethod = (typeof DESKTOP_METHODS)[number];
 
 /** Every method of the API that works without Electron, and without the server. */
-export type ServiceApi = Omit<HatstandApi, DesktopMethod | keyof DeviceService | keyof KeyProtectionService>;
+export type ServiceApi = Omit<HatstandApi, DesktopMethod | keyof DeviceService | keyof KeyProtectionService | keyof ComputerService>;
 
 /** What the services use from the parts that run processes or timers. The composition root passes the real ones; a test passes fakes. */
 export type ServiceDeps = PreferenceServiceDeps & {
@@ -83,6 +86,7 @@ export type ServiceDeps = PreferenceServiceDeps & {
   suggester: Pick<DescriptionSuggester, 'suggest' | 'cancel' | 'instructionsFor'>;
   backlogChat: Pick<BacklogChat, 'ask' | 'cancel'>;
   windows: NewTaskWindows;
+  drafts?: DraftKeeper;
   installedApp: InstalledApp;
 };
 

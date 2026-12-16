@@ -87,8 +87,7 @@ export async function withHatstand(name, suite, { env = {}, entry = 'src/main.ts
   const openPage = async ({ path = '/', base = url, device = 'Test browser', context: options = {} } = {}) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
     const page = await context.newPage();
-    // Until phase 6, a screen can read something whose method is not connected.
-    page.on('pageerror', ({ message }) => /does not answer \w+ yet/.test(message) || failures.push(`page error: ${message}`));
+    page.on('pageerror', ({ message }) => failures.push(`page error: ${message}`));
     const { code } = await call('createPairingCode');
     await page.goto(`${base}/pair#${code}`);
     await page.getByLabel('Name of this device').fill(device);

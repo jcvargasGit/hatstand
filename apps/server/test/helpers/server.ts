@@ -5,6 +5,8 @@ import { WebSocket } from 'ws';
 import type { HatstandApi, HatstandEvents } from '@hatstand/contract/api';
 import type { Answer, ServerMessage } from '@hatstand/contract/protocol';
 import type { Settings } from '../../src/config';
+import type { HatstandPorts } from '../../src/container';
+import { systemDesktop } from '../../src/platform/system-apps';
 import type { Keychain } from '../../src/platform/keychain';
 import { readRunInfo } from '../../src/run-info';
 import { startServer, type RunningServer, type ServerOptions } from '../../src/start';
@@ -55,6 +57,15 @@ export function memoryKeychain() {
   return { keychain, saved };
 }
 
+/** Nothing a test does opens a window, or keeps this computer awake. */
+const refuseToOpen = async () => {
+  throw new Error('A test tried to open something on this computer.');
+};
+const noDesktop: Pick<HatstandPorts, 'desktop' | 'sleepBlocker'> = {
+  desktop: { pick: systemDesktop({ path: '', nodePath: '' }).pick, openPath: refuseToOpen, openLink: refuseToOpen },
+  sleepBlocker: { start: () => null, stop: () => {} },
+};
+
 const running = new Set<TestServer>();
 
 /** Stops every server a test left running. */
@@ -76,7 +87,7 @@ export async function startTestServer({ settings, home = makeHome('hatstand-serv
     keychain: () => noKeychain,
     ...options,
     userHome,
-    ports: { fetch: noNetwork, trash: async () => { throw new Error('A test tried to use the trash.'); }, ...options.ports },
+    ports: { fetch: noNetwork, ...noDesktop, trash: async () => { throw new Error('A test tried to use the trash.'); }, ...options.ports },
     settings: testSettings(home.paths.home, settings),
   });
   const token = readRunInfo(home.paths.home)?.token ?? '';

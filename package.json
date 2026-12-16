@@ -27,6 +27,7 @@
     "release": "node scripts/release.mjs",
     "server:start": "node scripts/server.mjs start",
     "server:sandbox": "node scripts/server.mjs sandbox",
+    "server:check": "node scripts/server.mjs check",
     "server:pair": "node scripts/server.mjs pair",
     "server:devices": "node scripts/server.mjs devices",
     "server:token": "node scripts/server.mjs token",

@@ -169,3 +169,38 @@ call readSessionOutput '{"sessionId":"0b7f3a52-6c1d-4e0e-9f43-0a4b8f2f7c11"}'
 ```json expect
 { "ok": false, "error": { "code": "NOT_FOUND" } }
 ```
+
+## Phase 6: the computer
+
+What this computer has. It changes nothing:
+
+```bash
+pnpm -s server:check
+```
+
+The same for the screens:
+
+```bash
+call computerFeatures '{}'
+```
+
+```json expect
+{ "ok": true, "result": { "safeMode": true } }
+```
+
+A server has no dialogs:
+
+```bash
+call pickDirectory '{"title":"Choose"}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "NEEDS_INTERFACE" } }
+```
+
+These open a window on this computer, so they are for when you want to see it:
+
+```bash skip
+call openClientFolder '{"companyId":"acme","folder":"knowledge"}'
+call openClientInEditor '{"companyId":"acme"}'
+```

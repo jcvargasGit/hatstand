@@ -8,8 +8,9 @@ import { createHatstand, type HatstandPorts } from './container';
 import { takeFolder } from './core/folder-lock';
 import { assertOutsideGit, dataPaths } from './core/paths';
 import { isLocalOrigin } from './config';
+import { draftFiles } from './core/draft-files';
+import { probeShellTools } from './core/shell';
 import { createLog } from './log';
-import { NOT_CONNECTED } from './not-connected';
 import { serverPorts } from './platform/ports';
 import { removeRunInfo, writeRunInfo } from './run-info';
 import { createAccess } from './security/access';
@@ -38,7 +39,6 @@ export type ServerOptions = {
   /** Gives the place of the keychain for each use. */
   keychain?: (use?: string) => Keychain;
   webRoot?: string;
-  notConnected?: typeof NOT_CONNECTED;
   pingMs?: number;
 };
 
@@ -51,7 +51,7 @@ export type RunningServer = {
   close(): Promise<void>;
 };
 
-export async function startServer({ settings, userHome, log: write = console.log, ports, keychain = (use) => systemKeychain(settings.home, use), webRoot = WEB_ROOT, notConnected = NOT_CONNECTED, pingMs }: ServerOptions): Promise<RunningServer> {
+export async function startServer({ settings, userHome, log: write = console.log, ports, keychain = (use) => systemKeychain(settings.home, use), webRoot = WEB_ROOT, pingMs }: ServerOptions): Promise<RunningServer> {
   const { home } = settings;
   assertOutsideGit(home);
   const letGo = takeFolder(home);
@@ -68,17 +68,26 @@ export async function startServer({ settings, userHome, log: write = console.log
       currentDevice: () => currentCaller()?.deviceId,
       onRemoved: (deviceId) => hub.closeDevice(deviceId),
     });
-    const removingUnused = setInterval(() => devices.removeUnused(), HOUR_MS);
-    removingUnused.unref();
-    devices.removeUnused();
-    undo.push(() => clearInterval(removingUnused));
+    /** Now and every hour. */
+    const cleanUp = (remove: () => void) => {
+      remove();
+      const timer = setInterval(remove, HOUR_MS);
+      timer.unref();
+      undo.push(() => clearInterval(timer));
+    };
+    cleanUp(() => devices.removeUnused());
 
     const paths = dataPaths(home);
     const keyring = new Keyring({ file: join(home, 'server', 'key.json'), keychain: keychain(), keychainTrial: keychain('-trial'), keyFile: settings.keyFile, hasSealedKeys: () => hasSealedKeys(paths) });
     await keyring.start();
 
+    const drafts = draftFiles(join(home, 'server', 'new-task-drafts'));
+    cleanUp(() => drafts.removeOld());
+
+    const tools = ports?.tools ?? (await probeShellTools());
     const hatstand = await createHatstand({
-      ...serverPorts(),
+      ...serverPorts(tools),
+      drafts,
       userHome,
       home,
       emit: hub.emit,
@@ -96,9 +105,10 @@ export async function startServer({ settings, userHome, log: write = console.log
     undo.push(() => {
       hatstand.stopBackground();
       hatstand.stopSessions();
+      hatstand.letSleep();
     });
 
-    const dispatch = createDispatch({ api: hatstand.api, notConnected, exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
+    const dispatch = createDispatch({ api: hatstand.api,  exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
     const webApp = loadWebApp(webRoot);
     const http = createHttp({ origins: () => origins, access, dispatch, webApp });
     acceptSockets(http.server, { origins: () => origins, access, dispatch, hub, version: `${packageVersion}+${webApp.version}` });

@@ -5,6 +5,7 @@ import { basename, delimiter, join } from 'node:path';
 import { SANDBOX_FOLDER } from '../src/config';
 import type { HatstandPorts } from '../src/container';
 import { dataPaths } from '../src/core/paths';
+import type { ShellTools } from '../src/core/shell';
 import { Store } from '../src/core/store';
 import type { Keychain } from '../src/platform/keychain';
 import { createRemotes, git, writeSandboxGit } from './remotes';
@@ -23,7 +24,7 @@ export type SandboxWorld = {
   keyFile: string;
   remotes: string;
   log: string;
-  ports: Pick<HatstandPorts, 'fetch' | 'trash' | 'tools'>;
+  ports: Pick<HatstandPorts, 'fetch' | 'trash'> & { tools: ShellTools };
 };
 
 function writeCommand(bin: string, name: string, script: string): void {
@@ -67,6 +68,8 @@ export function prepareSandbox({ root = SANDBOX_FOLDER, fresh = false, seed = tr
   createRemotes(remotes);
   writeSandboxGit(bin, remotes);
   writeCommand(bin, 'claude', `HATSTAND_SANDBOX_LOG="${log}" exec "${process.execPath}" "${join(__dirname, 'fake-agent.cjs')}" "$@"`);
+  // What the server opens is written down, and no window appears.
+  for (const name of ['code', 'open', 'xdg-open']) writeCommand(bin, name, `echo "${name} $*" >> "${log}/opened.txt"`);
   if (seed) seedClient(home, inside('user', 'code'));
 
   return {

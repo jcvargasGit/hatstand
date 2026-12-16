@@ -17,8 +17,7 @@ const KNOWLEDGE = [
 /** A client with one throwaway repository, and knowledge nobody should commit. */
 async function setup(safeMode: boolean) {
   const trash = vi.fn(async () => {});
-  // Every method, also those whose phase has not arrived, because what is tested is the refusal.
-  const server = await startTestServer({ settings: { safeMode }, ports: { trash }, notConnected: new Set() });
+  const server = await startTestServer({ settings: { safeMode }, ports: { trash } });
   const repo = makeCommittedRepo(server.home.folder('code', 'api'));
   const company = await server.ask<Company>('createCompany', { name: 'Acme', color: '#3b82f6' });
   await server.ask('saveCompany', { company: { ...company, projects: [{ id: 'api', name: 'api', path: repo }] } });

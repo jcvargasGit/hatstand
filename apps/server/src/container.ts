@@ -8,6 +8,7 @@ import { AgentSignIn, checkAgent } from './core/agent-status';
 import { execFileRunner, limitRuns } from './core/agent-run';
 import { BacklogChat } from './core/backlog-chat';
 import { DescriptionSuggester, runWithExecFile } from './core/description-suggestion';
+import type { DraftKeeper } from './core/draft-files';
 import { Lanes } from './core/lanes';
 import { assertOutsideGit, dataPaths } from './core/paths';
 import { ReviewMonitor } from './core/review-monitor';
@@ -19,6 +20,8 @@ import { Store } from './core/store';
 import { combineHandlers, createServices, type Callers, type Emit, type ServiceContext } from './services';
 import { ONE_PERSON } from './services/context';
 import { createDesktopActions, type DesktopPort } from './services/desktop-actions';
+import { createComputerService } from './services/computer';
+import { readFeatures } from './platform/features';
 import { createDeviceService, NO_DEVICES, type DevicePort } from './services/devices';
 import { createRepoProtection } from './services/guard';
 import { createKeyProtectionService, KEYCHAIN_OF_THE_APP, type KeyProtectionPort } from './services/key-protection';
@@ -51,6 +54,8 @@ export type HatstandPorts = {
   tools?: ShellTools;
   sleepBlocker: SleepBlocker;
   windows: NewTaskWindows;
+  /** Where the tasks being written in a tab of their own are kept. Without it, in memory. */
+  drafts?: DraftKeeper;
   desktop: DesktopPort;
   installedApp: InstalledApp;
   /** Only the server has devices. */
@@ -70,6 +75,8 @@ export type Hatstand = {
   /** Stops what runs by itself: the reviews, the sign-ins and the one-question runs. */
   stopBackground(): void;
   stopSessions(): void;
+  /** Lets the computer sleep again. */
+  letSleep(): void;
 };
 
 export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
@@ -128,10 +135,10 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
     existsSync(paths.companiesDir) ? readdirSync(paths.companiesDir).find((companyId) => existsSync(paths.taskFile(companyId, taskId))) : undefined;
 
   const { windows, installedApp } = ports;
-  const services = createServices(ctx, { protection, sessions, signIn, checkAgent, reviews, suggester, backlogChat, stayAwake, applyStayAwake, windows, installedApp });
+  const services = createServices(ctx, { protection, sessions, signIn, checkAgent, reviews, suggester, backlogChat, stayAwake, applyStayAwake, windows, installedApp, drafts: ports.drafts });
 
   return {
-    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES), createKeyProtectionService('vault' in ports.keys ? ports.keys.protection : KEYCHAIN_OF_THE_APP)),
+    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES), createKeyProtectionService('vault' in ports.keys ? ports.keys.protection : KEYCHAIN_OF_THE_APP), createComputerService(() => readFeatures({ tools, safeMode: ctx.safeMode }))),
     exists: {
       client: (companyId) => existsSync(paths.companyFile(companyId)),
       task: (taskId) => clientOfTask(taskId) !== undefined,
@@ -150,5 +157,6 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
       backlogChat.stopAll();
     },
     stopSessions: () => sessions.stopAll(),
+    letSleep: () => stayAwake.apply(false),
   };
 }
