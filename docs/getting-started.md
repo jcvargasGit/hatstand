@@ -38,7 +38,42 @@ The server listens only to its own computer. To use it from another one, put it 
 
 ### Your data from the Electron app of before
 
-If you used Hatstand when it was only an Electron app, your data is in `~/.hatstand`. The server can use it there, after a checked copy, and the keys need one more step. Follow [Your real data](../apps/server/TESTING.md#phase-8-your-real-data).
+If you used Hatstand when it was only an Electron app, your data is in `~/.hatstand`. The server can use it there, after a checked backup. The old app and the server cannot use the folder at the same time: both write to the same files, and the server marks every session as stopped when it starts.
+
+To look first, use [a copy](#with-a-copy-of-your-real-data), which needs nothing closed. Then move:
+
+1. Stop the agents, and quit the old app. The backup is refused if a file changes while it is made, and an agent that works changes the file of its session.
+2. Make the backup and open Hatstand. It stops if the backup is not right:
+
+   ```bash
+   pnpm server:backup --from ~/.hatstand && HATSTAND_HOME=~/.hatstand HATSTAND_REAL_DATA=1 pnpm hatstand
+   ```
+
+   Keep the name of the folder that it prints.
+3. Pair the browser, and look at your clients, tasks and notes. If something is missing, stop the server and open the old app again: nothing has changed for it until the next step.
+4. Move the keys, in another terminal. After this, the old app cannot read them:
+
+   ```bash
+   pnpm desktop:export-keys
+   ```
+
+   The system can ask for permission to read its keychain. It says how many keys of each client moved, and never a value. The old file stays as `secrets.enc.electron-backup`. If the keychain does not give the keys, rename the `secrets.enc` of each client, and write the keys again in its settings.
+5. Open a task, and resume its session or start an agent.
+
+From then on, open it without the backup, and do not open the old app:
+
+```bash
+HATSTAND_HOME=~/.hatstand HATSTAND_REAL_DATA=1 pnpm hatstand
+```
+
+To go back, stop the server and put the backup in its place. What you did after the backup stays in `~/.hatstand-new`:
+
+```bash
+mv ~/.hatstand ~/.hatstand-new
+mv <folder of the backup> ~/.hatstand
+```
+
+The backup copies the worktrees too. Each one can have its own `node_modules`, so remove the copies of the code of closed tasks first if the folder is large.
 
 ## macOS
 

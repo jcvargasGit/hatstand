@@ -234,11 +234,4 @@ pnpm -s server:backup --from "$MADE_UP" --to "$MADE_UP-copy"
 diff "$MADE_UP/companies/acme/notes.md" "$MADE_UP-copy/companies/acme/notes.md"
 ```
 
-**Only a person does this with real data, and never an agent.** With the app closed, and with the terminal in this repository:
-
-1. Copy: `pnpm server:backup --from ~/.hatstand`. Keep the folder that it prints.
-2. Start the server on it: `HATSTAND_HOME=~/.hatstand HATSTAND_REAL_DATA=1 pnpm server:start`. Without the copy it refuses.
-3. In another terminal, bring the keys: `pnpm desktop:export-keys`. The system can ask for permission to read its keychain. It says how many keys of each client moved, and never a value. The old file stays with the name `secrets.enc.electron-backup`.
-4. Look at your clients, tasks and keys in the browser. To go back, stop the server and use the copy.
-
-If the keychain does not give the keys, write them again in the settings of each client. Rename its `secrets.enc` first.
+**Only a person does this with real data, and never an agent.** The steps are in [Your data from the Electron app of before](../../docs/getting-started.md#your-data-from-the-electron-app-of-before). Without the checked backup the server refuses the real folder.
