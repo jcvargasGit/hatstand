@@ -127,7 +127,7 @@ Avoid `--no-sandbox`, because Hatstand displays content from outside your comput
 
 ### Tested on Linux
 
-The Electron app of before was tested in a container with Ubuntu 24.04 on arm64. The server and the browser are new, and CI is what runs them on Linux.
+The Electron app of before was tested in a container with Ubuntu 24.04 on arm64. The server and the browser are new, and CI is what runs them on Linux. It tests the window there only when someone starts it by hand.
 
 Not tested yet: a real Linux desktop, other distributions, GNOME Keyring or KWallet outside the tests, and the AppArmor steps above. If you try any of these, please [tell us how it went](https://github.com/jcvargasGit/hatstand/issues/new/choose).
 

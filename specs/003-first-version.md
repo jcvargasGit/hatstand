@@ -93,11 +93,13 @@ They call the app with `window.hatstand.invoke`. In the browser they use `POST /
 
 | Job | What |
 | --- | --- |
-| `macos`, `linux` | As today, with every package |
+| `checks` | Lint, types, every unit test and the build, with every package, on Linux |
 | `server-only` | Installs only the server, checks that no Electron package is present, and runs its tests |
 | `browser` | `pnpm test:browser`, on Linux |
+| `macos` | Optional, by hand: the same as `checks`, on macOS |
+| `linux` | Optional, by hand: the tests of the window of Electron |
 
-The end-to-end tests of Electron stay in `linux` until W4. The test that reads the workflow changes with it.
+`macos` and `linux` are optional by decision of the person, because daily work is now in the server and the browser. With the tests of the window, `linux` took 17 minutes. The test that reads the workflow changes with them.
 
 ## Documents that the work creates
 

@@ -4,22 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 type Step = { name?: string; run?: string; if?: string };
-type Workflow = { on: Record<string, unknown>; jobs: Record<string, { env?: Record<string, string>; steps: Step[] }> };
+type Workflow = { on: Record<string, unknown>; jobs: Record<string, { if?: string; steps: Step[] }> };
 
 const workflow = parse(readFileSync(join(__dirname, '../../.github/workflows/ci.yml'), 'utf8')) as Workflow;
-const linux = workflow.jobs.linux;
 const runsOf = (job: string) => (workflow.jobs[job]?.steps ?? []).flatMap((step) => (step.run ? [step.run] : []));
 
 describe('CI workflow', () => {
   it('keeps the job names that the checks of a pull request are known by', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux', 'server-only', 'without-desktop', 'browser']);
+    expect(Object.keys(workflow.jobs)).toEqual(['checks', 'server-only', 'browser', 'macos', 'linux']);
   });
 
-  it('runs lint, types, unit tests and the build on every event, on both systems', () => {
-    for (const job of ['macos', 'linux']) {
-      const always = (workflow.jobs[job]?.steps ?? []).filter((step) => !step.if).flatMap((step) => (step.run ? [step.run] : []));
-      expect(always).toEqual(expect.arrayContaining(['pnpm lint', 'pnpm type-check', 'pnpm test', 'pnpm build']));
-    }
+  it('runs lint, types, unit tests and the build on every event', () => {
+    const always = (workflow.jobs.checks?.steps ?? []).filter((step) => !step.if).flatMap((step) => (step.run ? [step.run] : []));
+    expect(workflow.jobs.checks?.if).toBeUndefined();
+    expect(always).toEqual(expect.arrayContaining(['pnpm lint', 'pnpm type-check', 'pnpm test', 'pnpm build']));
   });
 
   it('tests the server on a computer with no Electron', () => {
@@ -37,15 +35,9 @@ describe('CI workflow', () => {
     expect(Object.keys(workflow.on)).toEqual(expect.arrayContaining(['push', 'pull_request', 'workflow_dispatch']));
   });
 
-  it('runs the end-to-end tests only for a run by hand or a pull request that Dependabot did not open', () => {
-    const condition = linux?.env?.RUN_E2E ?? '';
-    expect(condition).toContain("github.event_name == 'workflow_dispatch'");
-    expect(condition).toContain("github.event_name == 'pull_request'");
-    expect(condition).toContain("github.event.pull_request.user.login != 'dependabot[bot]'");
-    expect(condition).not.toContain("'push'");
-
-    const e2e = linux?.steps.find((step) => step.run === 'pnpm test:e2e');
-    expect(e2e?.if).toBe("env.RUN_E2E == 'true'");
-    expect(runsOf('macos')).not.toContain('pnpm test:e2e');
+  it('runs macOS and the window of Electron only when started by hand', () => {
+    for (const job of ['macos', 'linux']) expect(workflow.jobs[job]?.if).toBe("github.event_name == 'workflow_dispatch'");
+    expect(runsOf('linux')).toContain('pnpm test:e2e');
+    for (const job of ['checks', 'server-only', 'browser']) expect(runsOf(job)).not.toContain('pnpm test:e2e');
   });
 });

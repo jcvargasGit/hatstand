@@ -33,7 +33,7 @@ pnpm test:browser   # drives the whole app in a browser with no window, throwawa
 pnpm test:e2e       # the window of Electron, hidden
 ```
 
-CI runs the first three on macOS and Linux, and the browser tests on Linux. It runs the tests of the window on Linux for every pull request, except those Dependabot opens, and not again when the merge reaches `main`. To run them in CI by hand, for example on a Dependabot branch, use `gh workflow run CI --ref <branch>`.
+CI runs the first three and the browser tests on Linux, for every pull request. macOS and the tests of the window are optional: run `pnpm test:e2e` yourself when you change `apps/desktop`, or start both in CI by hand with `gh workflow run CI --ref <branch>`.
 
 To run them on a Linux machine, see [Getting started](docs/getting-started.md#tests-of-the-whole-app).
 
