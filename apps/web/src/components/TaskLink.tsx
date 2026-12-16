@@ -1,6 +1,7 @@
 import { shownAreaName } from '@hatstand/contract/areas';
 import { formatTaskReference } from '@hatstand/contract/task-reference';
 import { taskTypeOf } from '@hatstand/contract/task-types';
+import { ListTree } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import type { MenuPoint } from '../lib/task-flag';
 import { stepProgress, type TodayItem } from '../lib/today';
@@ -19,8 +20,9 @@ type TaskLinkProps = {
 };
 
 export function TaskLink({ item, selected, showClient = false, showEpic = false, onSelect, onMenu }: TaskLinkProps) {
-  const epic = showEpic && item.epic ? `subtask of ${formatTaskReference(item.epic) ?? item.epic.title}` : null;
-  const detail = [showClient ? item.company.name : shownAreaName(item.company, item.task.subdomainId), stepProgress(item.task), epic].filter(Boolean).join(', ');
+  const epic = showEpic ? item.epic : undefined;
+  const detail = [showClient ? item.company.name : shownAreaName(item.company, item.task.subdomainId), stepProgress(item.task)].filter(Boolean).join(', ');
+  const hasNumber = item.task.number !== undefined;
   const type = taskTypeOf(item.task, item.company);
   const flag = item.task.flag;
   const openMenu = (event: MouseEvent<HTMLButtonElement>) => {
@@ -31,21 +33,32 @@ export function TaskLink({ item, selected, showClient = false, showEpic = false,
   };
   return (
     <button className={flag ? 'tree-task is-flagged' : 'tree-task'} title={item.task.title} aria-current={selected ? 'true' : undefined} onClick={onSelect} onContextMenu={openMenu}>
-      <TaskStateIcon item={item} size={15} />
-      {flag && (
-        <span className="tree-task-flag" role="img" aria-label={`Flagged ${flag}`}>
-          {flag}
-        </span>
-      )}
+      <span className="tree-task-mark">
+        {flag && (
+          <span className="tree-task-flag" role="img" aria-label={`Flagged ${flag}`}>
+            {flag}
+          </span>
+        )}
+        <TaskStateIcon item={item} size={flag ? 11 : 15} />
+      </span>
       <span className="tree-task-text">
-        <span className="tree-task-title">
-          <TaskNumber task={item.task} />
-          {item.task.title}
-        </span>
-        {(type || detail) && (
-          <small>
+        <span className="tree-task-title">{item.task.title}</span>
+        {(hasNumber || type || detail || epic) && (
+          <small className="tree-task-meta" title={detail || undefined}>
+            <TaskNumber task={item.task} />
             {type && <TaskTypeTag type={type} guideName={item.task.guide?.name} />}
-            {type && detail ? `, ${detail}` : detail}
+            {detail && (
+              <span className="tree-task-detail">
+                <span>{detail}</span>
+              </span>
+            )}
+            {epic && (
+              <span className="tree-task-epic" title={`Subtask of ${[formatTaskReference(epic), epic.title].filter(Boolean).join(' ')}`}>
+                <ListTree size={12} aria-hidden="true" />
+                <span className="visually-hidden">subtask of </span>
+                {epic.number === undefined ? epic.title : `#${epic.number}`}
+              </span>
+            )}
           </small>
         )}
         {item.session?.state === 'needs-input' && <small className="tree-task-ask">Needs your answer</small>}

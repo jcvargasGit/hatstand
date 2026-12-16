@@ -4,7 +4,10 @@ import { clampSidebarWidth, SIDEBAR_DEFAULT_WIDTH } from '../lib/sidebar-width';
 
 const STORAGE_KEY = 'hatstand.sidebar';
 
-type Stored = { collapsed: boolean; closedClients: string[]; needsYouHidden: boolean; width: number };
+type Stored = { collapsed: boolean; closedClients: string[]; closedEpics: string[]; needsYouHidden: boolean; width: number };
+
+const idsIn = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []);
+const toggled = (ids: string[], id: string): string[] => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
 
 function readStored(): Stored {
   try {
@@ -12,18 +15,21 @@ function readStored(): Stored {
     const value = (parsed ?? {}) as Partial<Stored>;
     return {
       collapsed: value.collapsed === true,
-      closedClients: Array.isArray(value.closedClients) ? value.closedClients.filter((id) => typeof id === 'string') : [],
+      closedClients: idsIn(value.closedClients),
+      closedEpics: idsIn(value.closedEpics),
       needsYouHidden: value.needsYouHidden === true,
       width: clampSidebarWidth(value.width),
     };
   } catch {
-    return { collapsed: false, closedClients: [], needsYouHidden: false, width: SIDEBAR_DEFAULT_WIDTH };
+    return { collapsed: false, closedClients: [], closedEpics: [], needsYouHidden: false, width: SIDEBAR_DEFAULT_WIDTH };
   }
 }
 
 export type SidebarLayout = Stored & {
   toggleCollapsed: () => void;
   toggleClient: (companyId: string) => void;
+  /** Folds or unfolds the Epics of a client. */
+  toggleEpics: (companyId: string) => void;
   openClient: (companyId: string) => void;
   toggleNeedsYou: () => void;
   setWidth: (width: number) => void;
@@ -55,13 +61,8 @@ export function useSidebarLayout(): SidebarLayout {
   return {
     ...state,
     toggleCollapsed: () => setState((current) => ({ ...current, collapsed: !current.collapsed })),
-    toggleClient: (companyId) =>
-      setState((current) => ({
-        ...current,
-        closedClients: current.closedClients.includes(companyId)
-          ? current.closedClients.filter((id) => id !== companyId)
-          : [...current.closedClients, companyId],
-      })),
+    toggleClient: (companyId) => setState((current) => ({ ...current, closedClients: toggled(current.closedClients, companyId) })),
+    toggleEpics: (companyId) => setState((current) => ({ ...current, closedEpics: toggled(current.closedEpics, companyId) })),
     openClient: (companyId) =>
       setState((current) => ({ ...current, closedClients: current.closedClients.filter((id) => id !== companyId) })),
     toggleNeedsYou: () => setState((current) => ({ ...current, needsYouHidden: !current.needsYouHidden })),

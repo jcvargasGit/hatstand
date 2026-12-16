@@ -466,6 +466,26 @@ code {
   margin-top: 0.15rem;
 }
 
+/* One column for the flag and the state: the state alone, or as a badge on the corner of the flag. */
+.tree-task-mark {
+  position: relative;
+  display: flex;
+  flex: 0 0 18px;
+  justify-content: center;
+}
+
+.tree-task-flag + .state-icon-box {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.tree-task-flag + .state-icon-box .state-icon {
+  margin: 0;
+}
+
 .tree-task-text {
   flex: 1;
   display: flex;
@@ -604,6 +624,61 @@ code {
 
 .task-type-tag svg {
   flex: none;
+}
+
+/* One line. When it is narrow, the area and the step go first, and then the type is cut: the number and the epic are always whole. */
+.tree-task .tree-task-meta {
+  display: flex;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.tree-task-meta .task-number {
+  flex: none;
+  margin-right: 0;
+  font-size: inherit;
+}
+
+.tree-task-meta .task-type-tag {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-task-meta .task-type-tag svg {
+  margin-right: 0.2rem;
+  vertical-align: -0.1em;
+}
+
+/* Shown whole or not at all: with no room after the mark that starts the line, the text falls to a second line that is not seen. */
+.tree-task-detail {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 1lh;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.tree-task-detail::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+}
+
+.tree-task-detail > span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.tree-task-epic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tree-more {
@@ -4879,6 +4954,23 @@ html input[type='radio'] {
   margin-left: auto;
 }
 
+.sidebar-clients {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.tree-epics {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.35rem 0.9rem;
+}
+
+.tree-epics-empty {
+  margin: 0.1rem 0.4rem;
+  font-size: 0.76rem;
+}
+
 .tree-task-list {
   display: flex;
   flex-direction: column;
@@ -5614,7 +5706,8 @@ button.icon-button {
   display: flex;
   flex-direction: column;
   gap: 0.05rem;
-  margin-left: 0.5rem;
+  /* The line falls under the icon of the epic, so a subtask starts where the title of its epic does. */
+  margin-left: 2.2rem;
   padding-left: 0.25rem;
   border-left: 1px solid var(--line);
 }
@@ -6063,7 +6156,8 @@ button.icon-button {
 }
 
 .motion-arrived > td,
-.motion-arrived > th {
+.motion-arrived > th,
+.tree-row-line.motion-arrived {
   animation: motion-arrived 900ms ease-out;
 }
 
@@ -6077,7 +6171,8 @@ button.icon-button {
   .skeleton,
   .motion-enter,
   .motion-arrived > td,
-  .motion-arrived > th {
+  .motion-arrived > th,
+  .tree-row-line.motion-arrived {
     animation: none;
   }
 }

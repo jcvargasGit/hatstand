@@ -472,7 +472,7 @@ try {
   assert.ok(!afterSend.includes('\r'), 'the next step is written, not sent');
   await guideBar.getByRole('button', { name: 'Send to agent' }).waitFor();
   const guideTree = page.getByRole('region', { name: 'Zenith Labs tasks' });
-  await guideTree.getByText('PR review, step 2 of 4').waitFor();
+  await guideTree.locator('.tree-task-meta').filter({ hasText: 'PR review' }).getByText('step 2 of 4').waitFor();
   await guideTree.getByTitle('Review a pull request', { exact: true }).waitFor();
 
   writeFileSync(

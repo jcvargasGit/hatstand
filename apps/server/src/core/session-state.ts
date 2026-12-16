@@ -96,6 +96,12 @@ export class SessionStates {
     if (existsSync(file) && readFileSync(file, 'utf8').trim() === 'needs-input') writePrivateFile(file, 'working');
   }
 
+  /** The person sent something to the agent, so this is the task they are working on. */
+  markUsed(sessionId: string): void {
+    this.store.saveSession({ ...requireSession(this.store, sessionId), lastUsedAt: new Date().toISOString() });
+    this.events.onChange();
+  }
+
   private fromAgent(sessionId: string, reported: SessionState): SessionState {
     const running = this.running(sessionId);
     const activityFile = this.paths.activityFile(sessionId);

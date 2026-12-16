@@ -209,7 +209,7 @@ try {
   await page.getByRole('region', { name: 'Task', exact: true }).getByText('Needs your answer').waitFor({ timeout: 10000 });
   const treeTitles = await page.getByRole('region', { name: 'Acme Studio tasks' }).locator('.tree-task-title').allInnerTexts();
   const treePosition = (title) => treeTitles.findIndex((text) => text.includes(title));
-  assert.ok(treePosition('Task created later') !== -1 && treePosition('Task created later') < treePosition('Retry failed uploads'), `a running task keeps its place: ${treeTitles}`);
+  assert.ok(treePosition('Task created later') !== -1 && treePosition('Retry failed uploads') !== -1 && treePosition('Retry failed uploads') < treePosition('Task created later'), `the task used last goes first: ${treeTitles}`);
   await page.getByTestId('terminal').getByText('heard: Step 1 of 8, Understand the task').waitFor({ timeout: 10000 });
   assert.ok(!(await page.getByTestId('terminal').innerText()).includes('heard: \r'), 'Enter is not pressed for the person while the agent asks a question');
   await shot(page, '3-session-waiting');

@@ -44,6 +44,7 @@ const SUBMIT_DELAY_MS = 300;
 // Shift+Enter reaches the agent as ESC + Enter. It only adds a line, as in draftLengthAfter, so it answers nothing.
 const SHIFT_ENTER = /\x1b\r/g;
 const answersTheAgent = (data: string) => ANSWERS_THE_AGENT.test(data.replace(SHIFT_ENTER, ''));
+const pressesEnter = (data: string) => data.replace(SHIFT_ENTER, '').includes('\r');
 const adapters: Record<Account['type'], AgentAdapter> = { 'claude-code': claudeCode, 'github-copilot': githubCopilot };
 
 /** Whether the opening prompt of a first session can be sent without waiting: not when the step needs approval, or is one the person does. */
@@ -108,7 +109,7 @@ export class SessionManager {
       offerToRunningSession: (taskId, prompt, busyMessage) => this.offerToRunningSession(taskId, prompt, busyMessage),
       sendToRunningSession: (taskId) => {
         const running = this.runningSession(taskId);
-        if (running) this.sendDraft(running.id);
+        if (running) this.submitDraft(running.id);
       },
     });
   }
@@ -145,6 +146,7 @@ export class SessionManager {
       state: 'idle',
       startedAt: now,
       updatedAt: now,
+      lastUsedAt: now,
     };
     this.launch(session, task, company, account, false, prompt, submitOpening);
     if (task.status === 'todo' || task.status === 'idea') this.store.updateTask(task.id, { status: 'doing' });
@@ -170,7 +172,8 @@ export class SessionManager {
     if (!account) throw new Error('The agent account used by this session was removed.');
     if (!existsSync(previous.cwd)) throw new Error('The folder of this session is gone. Start a new session.');
     this.requireKeys(previous.companyId);
-    const session: Session = { ...previous, state: 'idle', draft: false, newConversation: undefined, updatedAt: new Date().toISOString() };
+    const now = new Date().toISOString();
+    const session: Session = { ...previous, state: 'idle', draft: false, newConversation: undefined, updatedAt: now, lastUsedAt: now };
     this.launch(session, task, company, account, !previous.newConversation && this.hasConversation(sessionId), prompt);
     return session;
   }
@@ -319,7 +322,7 @@ export class SessionManager {
   private submitOpening(sessionId: string, child: pty.IPty): void {
     const live = this.live.get(sessionId);
     if (!live || live.process !== child || live.draftLength === 0 || !this.states.isAtItsPrompt(sessionId)) return;
-    this.write(sessionId, '\r');
+    this.type(sessionId, '\r');
   }
 
   private setDraftLength(sessionId: string, length: number): void {
@@ -336,7 +339,14 @@ export class SessionManager {
     this.setDraftLength(sessionId, (this.live.get(sessionId)?.draftLength ?? 0) + text.length);
   }
 
+  /** What the person types. Sending a message or an answer makes this the task they used last. */
   write(sessionId: string, data: string): void {
+    const live = this.live.get(sessionId);
+    if (live && (live.state === 'needs-input' ? answersTheAgent(data) : pressesEnter(data))) this.states.markUsed(sessionId);
+    this.type(sessionId, data);
+  }
+
+  private type(sessionId: string, data: string): void {
     const live = this.live.get(sessionId);
     // The answer is recorded before the agent can read it, so a quick reply from the agent is not overwritten.
     if (live && answersTheAgent(data)) this.states.markAnswered(sessionId);
@@ -345,13 +355,19 @@ export class SessionManager {
     if (live && live.state !== 'needs-input') this.setDraftLength(sessionId, draftLengthAfter(live.draftLength, data));
   }
 
+  /** The person sends the text that waits at the prompt. */
   sendDraft(sessionId: string): void {
+    this.submitDraft(sessionId);
+    this.states.markUsed(sessionId);
+  }
+
+  private submitDraft(sessionId: string): void {
     const live = this.live.get(sessionId);
     if (!live) throw new Error('This session is not running.');
     this.states.poll(sessionId);
     if (live.state !== 'idle' && live.state !== 'background') throw new Error('The agent is busy or asking you something. Send your text when it is waiting at its prompt.');
     if (live.draftLength === 0) throw new Error('There is no text to send.');
-    this.write(sessionId, '\r');
+    this.type(sessionId, '\r');
   }
 
   resize(sessionId: string, cols: number, rows: number): void {

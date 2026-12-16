@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientTree, groupToday, inkOn, isReadyToClose, nestSubtasks, nextWaiting, READY_TO_CLOSE, sharedSubdomain, taskStateText, todayItems, waitingByClient, waitingCount } from '../src/lib/today';
+import { clientTree, groupToday, inkOn, isReadyToClose, nestSubtasks, nextWaiting, READY_TO_CLOSE, sharedSubdomain, taskStateText, todayItems, waitingByClient, waitingCount, type EpicBranch } from '../src/lib/today';
 import type { Snapshot } from '@hatstand/contract/api';
 import type { Company, Session, SessionState, Task } from '@hatstand/contract/schemas';
 import { DEFAULT_FLAGS } from '@hatstand/contract/task-flags';
@@ -148,11 +148,26 @@ describe('clientTree', () => {
     expect(tree[1]?.active).toEqual([]);
   });
 
-  it('keeps a task in its place when its agent starts working', () => {
+  describe('the order of the open tasks', () => {
     const tasks = [created(task('first', 'a'), '2026-01-01'), created(task('second', 'a'), '2026-01-02'), created(task('third', 'a'), '2026-01-03')];
-    const before = clientTree(snapshot(tasks, []));
-    const running = clientTree(snapshot(tasks.map((item) => (item.id === 'first' ? { ...item, updatedAt: '2026-02-01' } : item)), [session('first', 'working')]));
-    expect(titles(running[0]?.active ?? [])).toEqual(titles(before[0]?.active ?? []));
+    const order = (sessions: Session[], list = tasks) => titles(clientTree(snapshot(list, sessions))[0]?.active ?? []);
+    const used = (taskId: string, lastUsedAt: string | undefined, updatedAt = '2026-01-01'): Session => ({ ...session(taskId, 'idle'), updatedAt, lastUsedAt });
+
+    it('puts the task the person used last first', () => {
+      expect(order([used('first', '2026-02-02'), used('second', '2026-02-01')])).toEqual(['first', 'second', 'third']);
+    });
+
+    it('does not move a task for what its agent does on its own', () => {
+      expect(order([used('first', '2026-02-01', '2026-03-01'), used('second', '2026-02-02')])).toEqual(['second', 'first', 'third']);
+    });
+
+    it('uses the last change of an older session, and the creation of a task with none', () => {
+      expect(order([used('first', undefined, '2026-02-01')])).toEqual(['first', 'third', 'second']);
+    });
+
+    it('does not move a task that is only edited', () => {
+      expect(order([], tasks.map((item) => (item.id === 'first' ? { ...item, updatedAt: '2026-03-01' } : item)))).toEqual(['third', 'second', 'first']);
+    });
   });
 
   it('finds a task by its number', () => {
@@ -217,32 +232,61 @@ describe('inkOn', () => {
 describe('epics and subtasks in the lists of the sidebar', () => {
   const subtask = (id: string, epicId: string, status: Task['status'] = 'doing'): Task => ({ ...task(id, 'a', status), parentId: epicId });
 
-  it('shows a subtask that matches the filter together with its epic', () => {
-    const tasks = [task('Better backlog', 'a'), subtask('Search box', 'Better backlog'), subtask('Pull request links', 'Better backlog'), task('Gallery', 'a')];
-    const tree = clientTree(snapshot(tasks, []), 'search');
-    expect(titles(tree[0]?.active ?? []).sort()).toEqual(['Better backlog', 'Search box']);
-    expect(tree).toHaveLength(1);
+  const branchesOf = (tasks: Task[], query = '', sessions: Session[] = []) => {
+    const [branch] = clientTree(snapshot(tasks, sessions), query);
+    const named = (epics: EpicBranch[] = []) => epics.map(({ item, subtasks }) => [item.task.title, titles(subtasks)]);
+    return { active: titles(branch?.active ?? []), finished: titles(branch?.finished ?? []), epics: named(branch?.epics), closedEpics: named(branch?.closedEpics) };
+  };
+
+  it('keeps epics apart from the tasks, and leaves their subtasks in both places', () => {
+    expect(branchesOf([task('Epic', 'a'), subtask('One', 'Epic'), task('Alone', 'a')])).toEqual({ active: ['One', 'Alone'], finished: [], epics: [['Epic', ['One']]], closedEpics: [] });
+  });
+
+  it('gives an epic all its subtasks: closed, archived and of other guides, without the backlog items that name it', () => {
+    const guide = (name: string): Task['guide'] => ({ playbookId: name, name, current: 0, promptPending: false, done: [], steps: [{ name: 'One', prompt: 'a' }] });
+    const tasks = [{ ...task('Epic', 'a'), guide: guide('rfc') }, { ...subtask('Open', 'Epic'), guide: guide('bug') }, subtask('Closed', 'Epic', 'done'), { ...subtask('Archived', 'Epic'), archivedAt: '2026-01-05' }, subtask('Draft', 'Epic', 'idea')];
+    const [epic] = clientTree(snapshot(tasks, []))[0]?.epics ?? [];
+    expect(titles(epic?.subtasks ?? []).sort()).toEqual(['Archived', 'Closed', 'Open']);
+    expect(epic?.item.subtasks).toHaveLength(3);
+  });
+
+  it('does not count a task as an epic for a backlog item', () => {
+    expect(branchesOf([task('Plain', 'a'), subtask('Draft', 'Plain', 'idea')])).toMatchObject({ active: ['Plain'], epics: [] });
+  });
+
+  it('lists only the epics of each client', () => {
+    const tree = clientTree(snapshot([task('Epic a', 'a'), subtask('One', 'Epic a'), task('Epic b', 'b'), { ...subtask('Two', 'Epic b'), companyId: 'b' }], []));
+    expect(tree.map(({ epics }) => titles(epics.map(({ item }) => item)))).toEqual([['Epic a'], ['Epic b']]);
   });
 
   it('keeps an open subtask in the open tasks when its epic is closed, and names that epic', () => {
-    const tree = clientTree(snapshot([task('Epic', 'a', 'done'), subtask('Still open', 'Epic')], []));
-    expect(titles(tree[0]?.active ?? [])).toEqual(['Still open']);
-    expect(titles(tree[0]?.finished ?? [])).toEqual(['Epic']);
-    expect(tree[0]?.active[0]?.epic?.title).toBe('Epic');
-    expect(nestSubtasks(tree[0]?.active ?? []).top).toHaveLength(1);
+    const tasks = [task('Epic', 'a', 'done'), subtask('Still open', 'Epic')];
+    expect(branchesOf(tasks)).toEqual({ active: ['Still open'], finished: [], epics: [], closedEpics: [['Epic', ['Still open']]] });
+    expect(clientTree(snapshot(tasks, []))[0]?.active[0]?.epic?.title).toBe('Epic');
   });
 
-  it('gives an epic its subtasks, without the backlog items that name it', () => {
-    const draft = subtask('Draft', 'Epic', 'idea');
-    const [epic] = clientTree(snapshot([task('Epic', 'a'), subtask('One', 'Epic'), subtask('Two', 'Epic', 'done'), draft], []))[0]?.active.filter((item) => item.task.id === 'Epic') ?? [];
-    expect(epic?.subtasks?.map((item) => item.title)).toEqual(['One', 'Two']);
+  it('shows a subtask that matches the filter with its epic, and an epic that matches with all its subtasks', () => {
+    const tasks = [task('Better backlog', 'a'), subtask('Search box', 'Better backlog'), subtask('Pull request links', 'Better backlog'), task('Gallery', 'a')];
+    expect(branchesOf(tasks, 'search')).toMatchObject({ active: ['Search box'], epics: [['Better backlog', ['Search box']]] });
+    const [, matched] = branchesOf(tasks, 'better').epics[0] ?? [];
+    expect([...(matched ?? [])].sort()).toEqual(['Pull request links', 'Search box']);
+    expect(branchesOf(tasks, 'better').active).toEqual([]);
+    expect(clientTree(snapshot(tasks, []), 'better')).toHaveLength(1);
   });
 
-  it('puts a subtask under its epic only when the epic is in the same list', () => {
-    const { active = [] } = clientTree(snapshot([task('Epic', 'a'), subtask('One', 'Epic'), task('Alone', 'a')], []))[0] ?? {};
-    const { top, under } = nestSubtasks(active);
+  it('moves an epic up when one of its subtasks is used', () => {
+    const tasks = [created(task('Old epic', 'a'), '2026-01-01'), subtask('One', 'Old epic'), created(task('New epic', 'a'), '2026-01-09'), subtask('Two', 'New epic')];
+    const epics = (sessions: Session[]) => branchesOf(tasks, '', sessions).epics.map(([title]) => title);
+    expect(epics([])).toEqual(['New epic', 'Old epic']);
+    expect(epics([{ ...session('One', 'idle'), lastUsedAt: '2026-02-01' }])).toEqual(['Old epic', 'New epic']);
+  });
+
+  it('puts a subtask under its epic only when the epic is in the same list, as in Needs you', () => {
+    const items = todayItems(snapshot([task('Epic', 'a'), subtask('One', 'Epic'), task('Alone', 'a')], []), 'a');
+    const { top, under } = nestSubtasks(items);
     expect(titles(top).sort()).toEqual(['Alone', 'Epic']);
     expect(titles(under.get('Epic') ?? [])).toEqual(['One']);
+    expect(nestSubtasks(items.filter((item) => item.task.id !== 'Epic')).top).toHaveLength(2);
   });
 });
 

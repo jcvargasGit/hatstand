@@ -27,11 +27,11 @@ export function TaskTreeRow({ label, item, subtasks, selectedTaskId, open, onTog
   const name = formatTaskReference(task) ?? task.id;
   const canAdd = onAddSubtask !== undefined && !task.parentId && !isFinished(task);
   const link = (entry: TodayItem, showEpic: boolean) => (
-    <TaskLink key={entry.task.id} item={entry} selected={entry.task.id === selectedTaskId} showEpic={showEpic} onSelect={() => onSelect(entry)} onMenu={(at) => onMenu(entry, at)} />
+    <TaskLink item={entry} selected={entry.task.id === selectedTaskId} showEpic={showEpic} onSelect={() => onSelect(entry)} onMenu={(at) => onMenu(entry, at)} />
   );
   return (
     <div className="tree-row">
-      <div className="tree-row-line">
+      <div className="tree-row-line" data-motion-key={`task:${task.id}`} data-motion-group={label}>
         {subtasks.length > 0 && (
           <button className="tree-epic-fold" aria-expanded={open} aria-label={`${open ? 'Fold' : 'Show'} the subtasks of ${name}`} title={open ? 'Fold the subtasks' : 'Show the subtasks'} onClick={onToggle}>
             {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -51,7 +51,11 @@ export function TaskTreeRow({ label, item, subtasks, selectedTaskId, open, onTog
       </div>
       {open && subtasks.length > 0 && (
         <div className="tree-subtasks" role="group" aria-label={`Subtasks of ${task.title}`}>
-          {subtasks.map((subtask) => link(subtask, false))}
+          {subtasks.map((subtask) => (
+            <div key={subtask.task.id} data-motion-key={`subtask:${subtask.task.id}`}>
+              {link(subtask, false)}
+            </div>
+          ))}
         </div>
       )}
     </div>

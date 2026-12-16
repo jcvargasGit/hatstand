@@ -1,12 +1,13 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import type { MenuPoint } from '../lib/task-flag';
-import { groupByGuide, nestSubtasks, type TodayItem } from '../lib/today';
+import { groupByGuide, nestSubtasks, type GuideOrder, type TodayItem } from '../lib/today';
 import { TaskTreeRow } from './TaskTreeRow';
 
 type TaskTreeProps = {
   /** Names the tree, such as "Acme tasks", and keeps its folded guides apart from other trees. */
   label: string;
   items: TodayItem[];
+  guideOrder?: GuideOrder;
   selectedTaskId: string | null;
   /** The guides and the epics folded away, by their key. */
   closed: string[];
@@ -24,17 +25,17 @@ type TaskTreeProps = {
  * Tasks under the guide they follow: the one tree every list of tasks in the sidebar uses.
  * A subtask goes under its epic, whatever guide it follows, when the epic is in the same list.
  */
-export function TaskTree({ label, items, selectedTaskId, closed, forceOpen = false, onToggle, onSelect, onMenu, onAddTask, onAddSubtask }: TaskTreeProps) {
+export function TaskTree({ label, items, guideOrder, selectedTaskId, closed, forceOpen = false, onToggle, onSelect, onMenu, onAddTask, onAddSubtask }: TaskTreeProps) {
   const { top, under } = nestSubtasks(items);
   return (
     <div className="task-tree" role="group" aria-label={label}>
-      {groupByGuide(top).map((group) => {
+      {groupByGuide(top, guideOrder).map((group) => {
         const key = `${label}:${group.key}`;
         const open = forceOpen || !closed.includes(key);
         const addLabel = group.playbookId ? `New task with ${group.name}` : 'New task with no guide';
         return (
           <div key={group.key} className="task-tree-guide" role="group" aria-label={`${group.name} in ${label}`}>
-            <div className="task-tree-guide-line">
+            <div className="task-tree-guide-line" data-motion-key={`guide:${key}`}>
               <button className="task-tree-guide-name" aria-expanded={open} title={open ? 'Fold this guide' : 'Show the tasks of this guide'} onClick={() => onToggle(key)}>
                 {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 <span>{group.name}</span>
