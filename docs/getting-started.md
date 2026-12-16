@@ -15,10 +15,10 @@ Hatstand runs from source, so you build it on your own computer. There are no si
 git clone https://github.com/jcvargasGit/hatstand.git
 cd hatstand
 pnpm install
-pnpm server:start
+pnpm hatstand
 ```
 
-The server prints a link. Open it in a browser on the same computer, and choose **Pair this device**. The link works once, for 5 minutes, and `pnpm server:pair` gives a new one. Then follow the guided setup to add your first client.
+It starts the server and opens Hatstand in your browser, where you choose **Pair this device** the first time. If the server is already running, it only opens the page. `pnpm server:start` starts the server without opening anything, and prints the link. The link works once, for 5 minutes, and `pnpm server:pair` gives a new one. Then follow the guided setup to add your first client.
 
 The server keeps its data in `~/.hatstand-server-dev`, so it is safe for trying things out. Use `HATSTAND_HOME` for another folder. It starts in safe mode, which does not change your repositories or your git settings: the methods that do answer why they are off. Start it with `HATSTAND_SAFE_MODE=off` when you want them.
 

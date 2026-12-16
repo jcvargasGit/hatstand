@@ -473,6 +473,7 @@ It proves that our code is right for the answers we expect, and not that GitHub 
 | Command | What it does |
 | --- | --- |
 | `pnpm server:start` | **Starts everything.** It builds the web app and gives it to the browser |
+| `pnpm hatstand` | The same, and opens the page in the browser. If the server is already running, it only opens the page |
 | `pnpm server:pair`, `pnpm server:devices` | Add, list and remove devices |
 | `pnpm server:token` | Gives a token, to test by hand. It finds which server is running, the normal one or the sandbox |
 | `pnpm server:check` | Shows what this computer has |

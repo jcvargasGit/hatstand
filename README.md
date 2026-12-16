@@ -38,10 +38,10 @@ You need Git, Node.js 22, pnpm, and [Claude Code](https://claude.ai/code) or Git
 git clone https://github.com/jcvargasGit/hatstand.git
 cd hatstand
 pnpm install
-pnpm server:start
+pnpm hatstand
 ```
 
-Open the link it prints in your browser. Linux needs a few more packages. To have it in a window of its own, or to use it from another computer, see [Getting started](docs/getting-started.md).
+It starts the server and opens Hatstand in your browser. Linux needs a few more packages. To have it in a window of its own, or to use it from another computer, see [Getting started](docs/getting-started.md).
 
 ## Your data stays yours
 

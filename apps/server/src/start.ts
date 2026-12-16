@@ -48,6 +48,8 @@ export type RunningServer = {
   url: string;
   /** A link that pairs a new device, once. */
   pairingLink(): string;
+  /** If a device was paired before. */
+  hasDevices(): boolean;
   /** How many pages are connected. */
   connections(): number;
   close(): Promise<void>;
@@ -131,7 +133,7 @@ export async function startServer({ settings, userHome, log: write = console.log
       await closed;
       letGo();
     };
-    return { url: origins.main, pairingLink: () => access.port.invite().link, connections: hub.count, close: () => (closing ??= close()) };
+    return { url: origins.main, pairingLink: () => access.port.invite().link, hasDevices: () => devices.list().length > 0, connections: hub.count, close: () => (closing ??= close()) };
   } catch (error) {
     for (const step of undo.toReversed()) step();
     letGo();

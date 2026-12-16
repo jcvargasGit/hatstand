@@ -24,6 +24,7 @@
     "install:app": "node scripts/install-app.mjs",
     "dev:sync": "node scripts/dev-sync.mjs",
     "release": "node scripts/release.mjs",
+    "hatstand": "node scripts/server.mjs open",
     "server:start": "node scripts/server.mjs start",
     "server:sandbox": "node scripts/server.mjs sandbox",
     "server:check": "node scripts/server.mjs check",
