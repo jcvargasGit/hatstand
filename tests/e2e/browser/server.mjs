@@ -33,7 +33,7 @@ export async function launchBrowser(args = []) {
   throw new Error(`There is no Chrome or Chromium here. Install one, or say where it is with HATSTAND_TEST_BROWSER.\n${problems.join('\n')}`);
 }
 
-/** A server that can stop and start again on the same data. It gets only the environment given here, and never the one of the person. */
+/** A server that can stop and start again on the same data. It gets only the environment given here, and never the one of the person. With DISPLAY, a Linux with no screen offers the same buttons as a desktop. */
 export function serverProcess({ home, port, entry = 'src/main.ts', env }) {
   let running = null;
   let output = '';
@@ -41,7 +41,7 @@ export function serverProcess({ home, port, entry = 'src/main.ts', env }) {
     new Promise((done, fail) => {
       running = spawn(process.execPath, ['--import', 'tsx', entry], {
         cwd: serverFolder,
-        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HATSTAND_PATH: process.env.PATH, HATSTAND_HOME: home, HATSTAND_PORT: String(port), ...env },
+        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HATSTAND_PATH: process.env.PATH, HATSTAND_HOME: home, HATSTAND_PORT: String(port), DISPLAY: ':0', ...env },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const timer = setTimeout(() => fail(new Error(`The server did not start.\n${output}`)), START_WITHIN_MS);

@@ -1,4 +1,4 @@
-// Runs the browser suites in order and stops at the first one that fails. They use the Chrome or Chromium of this computer, with no window.
+// Runs the browser suites in order, and says at the end which ones failed. They use the Chrome or Chromium of this computer, with no window.
 // Name suites to run only those: node tests/e2e/browser/run.mjs connection
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -23,12 +23,14 @@ if (run('pnpm', ['--silent', '--filter', '@hatstand/web', 'build', '--logLevel',
   console.error('The web app could not be built.');
   process.exit(1);
 }
+const failed = [];
 for (const suite of wanted.length > 0 ? wanted : SUITES) {
   console.log(`\n▶ ${suite}`);
   const status = run(process.execPath, ['--import', tsx, join(here, `${suite}.mjs`)]);
-  if (status !== 0) {
-    console.error(`\n✖ ${suite} failed.`);
-    process.exit(status);
-  }
+  if (status !== 0) failed.push(suite);
+}
+if (failed.length > 0) {
+  console.error(`\n✖ These suites failed: ${failed.join(', ')}.`);
+  process.exit(1);
 }
 console.log('\n✔ All browser suites passed.');
