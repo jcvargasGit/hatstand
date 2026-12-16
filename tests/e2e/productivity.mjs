@@ -38,7 +38,7 @@ const editorBin = join(home, 'fake-bin');
 mkdirSync(editorBin, { recursive: true });
 const editorLog = join(editorBin, 'editor.log');
 writeFileSync(join(editorBin, 'code'), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${editorLog}"\n`, { mode: 0o755 });
-const launch = () => electron.launch({ args: [appRoot, '--use-mock-keychain'], cwd: appRoot, env: { ...process.env, ...hiddenWindowEnv, ...testKeychainEnv, HATSTAND_HOME: home, HATSTAND_PATH: `${editorBin}:${process.env.PATH}`, HATSTAND_SKIP_QUIT_PROMPT: '1' } });
+const launch = () => electron.launch({ args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'], cwd: appRoot, env: { ...process.env, ...hiddenWindowEnv, ...testKeychainEnv, HATSTAND_HOME: home, HATSTAND_PATH: `${editorBin}:${process.env.PATH}`, HATSTAND_SKIP_QUIT_PROMPT: '1' } });
 let app = await launch();
 let page = await app.firstWindow();
 await page.setViewportSize({ width: 1280, height: 900 });

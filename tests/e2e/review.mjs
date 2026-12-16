@@ -74,7 +74,7 @@ chmodSync(join(bin, 'code'), 0o755);
 
 const launch = () =>
   electron.launch({
-    args: [appRoot, '--use-mock-keychain'],
+    args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'],
     cwd: appRoot,
     env: { ...process.env, ...hiddenWindowEnv, ...testKeychainEnv, HATSTAND_HOME: home, HATSTAND_PATH: `${bin}:/usr/bin:/bin`, HATSTAND_NODE: process.execPath, HATSTAND_SKIP_QUIT_PROMPT: '1' },
   });

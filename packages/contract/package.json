@@ -1,0 +1,21 @@
+{
+  "name": "@hatstand/contract",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "What the server and the interface agree on: schemas, the API, and shared rules.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "type-check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -5,25 +5,31 @@ Hatstand is an Electron app. The main process owns all data, secrets and termina
 Hatstand has no model and calls no model API. A session starts the agent CLI the person installed, such as Claude Code, in a terminal, through an adapter.
 
 ```
-src/shared     Zod schemas with inferred types, and the API contract
-src/main       store, secrets, sessions, services, guard, trackers, agents
-src/preload    the bridge exposed to the renderer
-src/renderer   Today, task panel, client settings, agents
+packages/contract   Zod schemas with inferred types, the API, and rules both sides share
+apps/server         store, secrets, sessions, services, guard, trackers, agents
+apps/web            Today, task panel, client settings, agents
+apps/desktop        the Electron app: windows, dialogs, and the bridge for the interface
+tests/integration   tests that need more than one package
+tests/e2e           tests of the whole app
 ```
 
-## Main process
+Hatstand is being divided into a server and a web app. The plan and its status are in [specs](../specs/003-first-version.md).
 
-`src/main/index.ts` is the composition point. It owns what needs Electron: the windows, the menu, the keychain cipher, dialogs, `shell`, notifications and the IPC registration. It builds the store, the sessions and the review monitor, and hands them to the services.
+## Packages
 
-`src/main/services` holds the handlers of the API, one file per domain. A service receives what it needs as arguments (`ServiceContext` plus its own dependencies) and never imports `electron`, so a unit test builds it from a throwaway store and fakes. `tests/unit/services-composition.test.ts` fails if a service loads Electron or if two services answer the same method.
+Each package imports only what its row in [the import table](../specs/001-monorepo-and-server.md#who-can-import-what) allows, and `tests/integration/boundaries.test.ts` fails and names the file when one does not. The packages share TypeScript source, so there is no build between them.
 
-A handler that opens something on the desktop is split in two: `services/desktop-targets.ts` chooses the folder or file and checks it belongs to the client, and `index.ts` opens it. Add a method to the service of its domain, and to `DESKTOP_METHODS` only when it needs a dialog or `shell`.
+`apps/server/src/container.ts` is the composition point. It builds the store, the sessions, the review monitor and the services, and receives as ports what depends on where Hatstand runs: the cipher of the keys, dialogs, opening files, notifications, the trash and the network. `apps/desktop/src/main/index.ts` gives it the ones of Electron, and owns the windows, the menu and the IPC registration.
+
+`apps/server/src/services` holds the handlers of the API, one file per domain. A service receives what it needs as arguments (`ServiceContext` plus its own dependencies) and never imports `electron`, so a unit test builds it from a throwaway store and fakes. `apps/server/test/services-composition.test.ts` fails if a service loads Electron or if two services answer the same method.
+
+A handler that opens something on the desktop is split in two: `services/desktop-targets.ts` chooses the folder or file and checks it belongs to the client, and `services/desktop-actions.ts` opens it through a port. Add a method to the service of its domain, and to `DESKTOP_METHODS` only when it needs a dialog or opens something.
 
 ## Model
 
 - **Company** (shown as client): subdomains, projects, context, default account.
 - **Task**: belongs to a company, with an optional subdomain, project and account. Its notes live next to it. A task changes company only before it starts (`Store.moveTask`); a started one stays, and `changeTaskClient` creates a copy in the other company, so sessions and branches never cross clients.
-- **Epic and subtask**: a task can name another task of the same client as its epic (`parentId`), one level deep. The epic keeps the overall description and notes, and each subtask is a normal task with its own guide, session, branch and pull request. The rules are pure functions in `src/shared/subtasks.ts`: the store uses them when it saves, and the renderer when it offers a choice. A task whose epic no longer exists loads as a task with no epic. Deleting, closing or archiving an epic does the same to its subtasks, after a warning, and is refused while one of them has a running session (`services/tasks.ts`). A subtask changes client without its epic, and an epic with subtasks stays with its client. Only the sidebar shows the hierarchy (`TaskTree`): the Today page, the board, the backlog and the closed tasks stay flat.
+- **Epic and subtask**: a task can name another task of the same client as its epic (`parentId`), one level deep. The epic keeps the overall description and notes, and each subtask is a normal task with its own guide, session, branch and pull request. The rules are pure functions in `packages/contract/src/subtasks.ts`: the store uses them when it saves, and the renderer when it offers a choice. A task whose epic no longer exists loads as a task with no epic. Deleting, closing or archiving an epic does the same to its subtasks, after a warning, and is refused while one of them has a running session (`services/tasks.ts`). A subtask changes client without its epic, and an epic with subtasks stays with its client. Only the sidebar shows the hierarchy (`TaskTree`): the Today page, the board, the backlog and the closed tasks stay flat.
 - **Session**: one agent process for a task. Tasks and sessions are separate, so a task can have many sessions over time.
 - **Account**: owned by the developer. The order is task, then company, then global default.
 
@@ -33,7 +39,7 @@ A handler that opens something on the desktop is split in two: `services/desktop
 
 Hatstand is agent-agnostic: an agent is a CLI on the person's computer plus an adapter. Claude Code and GitHub Copilot CLI are the two adapters today.
 
-Implement `AgentAdapter` in `src/main/agents`: how to launch or resume it with client context, and how it reports status. Add its type to `accountSchema`, to `adapters` in `sessions.ts`, and to `AGENT_INFO` in `src/shared/agents.ts`, which holds its name, its command, and how to install it and sign in.
+Implement `AgentAdapter` in `apps/server/src/core/agents`: how to launch or resume it with client context, and how it reports status. Add its type to `accountSchema`, to `adapters` in `sessions.ts`, and to `AGENT_INFO` in `packages/contract/src/agents.ts`, which holds its name, its command, and how to install it and sign in.
 
 Some features work with Claude Code only for now, such as the subagent panel and the description suggestion (`description-suggestion.ts`).
 
@@ -66,7 +72,7 @@ A snapshot skips the repositories of the client, heavy folders, and the files Ha
 
 The agent reports `done` in the `## Status` section of the task notes. That is a claim and it never closes the task.
 
-`finishedWork` in `src/shared/task-finish.ts` works out at read time whether a task is ready to close. It uses the report of the agent, the pull requests, and the facts `ReviewMonitor` reads from git for each copy: whether the branch has its own commits, is in the main branch, and is clean. Code always decides over the report. An epic with an open subtask is never ready to close.
+`finishedWork` in `packages/contract/src/task-finish.ts` works out at read time whether a task is ready to close. It uses the report of the agent, the pull requests, and the facts `ReviewMonitor` reads from git for each copy: whether the branch has its own commits, is in the main branch, and is clean. Code always decides over the report. An epic with an open subtask is never ready to close.
 
 Reopening a closed task writes `in progress` in its notes, so an old report does not mark it as finished again.
 
@@ -76,25 +82,25 @@ Reopening a closed task writes `in progress` in its notes, so an old report does
 
 ## One-shot agent runs
 
-Some features ask the agent one question and read its answer, with no terminal. They run `claude -p --output-format json` through `execFileRunner` in `src/main/agent-run.ts`, which a test replaces with a fake. `src/shared/agent-output.ts` reads what the run printed.
+Some features ask the agent one question and read its answer, with no terminal. They run `claude -p --output-format json` through `execFileRunner` in `apps/server/src/core/agent-run.ts`, which a test replaces with a fake. `packages/contract/src/agent-output.ts` reads what the run printed.
 
 - **Improve a description** (`description-suggestion.ts`): the agent may read the knowledge, the area and the repositories of the task, and change nothing.
-- **Backlog chat** (`backlog-chat.ts`): the agent answers whether work is already done, planned or in progress. It gets the tasks of one client inside the prompt and nothing else: no tool, no MCP server, no folder, no key of the client, and it starts in an empty folder. `buildTaskContext` in `src/shared/backlog-chat.ts` writes that list. The tasks the answer names are matched against the real ones, so a status shown to the person always comes from the task.
+- **Backlog chat** (`backlog-chat.ts`): the agent answers whether work is already done, planned or in progress. It gets the tasks of one client inside the prompt and nothing else: no tool, no MCP server, no folder, no key of the client, and it starts in an empty folder. `buildTaskContext` in `packages/contract/src/backlog-chat.ts` writes that list. The tasks the answer names are matched against the real ones, so a status shown to the person always comes from the task.
 
 ## Keys
 
-`SecretStore` in `src/main/secrets.ts` owns two files per client. `secrets.enc` holds names and values, sealed with the system keychain. `keys.yaml` holds what is not secret about each key: when it was saved, a note, and the last check. Saving a new value starts that key over, so a replaced key has no old check.
+`SecretStore` in `apps/server/src/core/secrets.ts` owns two files per client. `secrets.enc` holds names and values, sealed with the system keychain. `keys.yaml` holds what is not secret about each key: when it was saved, a note, and the last check. Saving a new value starts that key over, so a replaced key has no old check.
 
-The renderer never receives a value. It gets `KeyInfo` from `listKeys`, and works out what to show with the pure functions in `src/shared/key-status.ts` and the catalog of known keys in `src/shared/known-keys.ts`.
+The renderer never receives a value. It gets `KeyInfo` from `listKeys`, and works out what to show with the pure functions in `packages/contract/src/key-status.ts` and the catalog of known keys in `packages/contract/src/known-keys.ts`.
 
-`checkKey` in `src/main/key-check.ts` asks the provider of a token whether it works and when it expires. A call that fails with a 401 throws `KeyRejectedError`, and the caller marks the key with `noteRejectedKey`. Only a 401 marks a key: any other failure says nothing about it.
+`checkKey` in `apps/server/src/core/key-check.ts` asks the provider of a token whether it works and when it expires. A call that fails with a 401 throws `KeyRejectedError`, and the caller marks the key with `noteRejectedKey`. Only a 401 marks a key: any other failure says nothing about it.
 
 ## Platforms
 
 Hatstand runs on macOS, and on Linux as an experiment. Windows is not supported. Keep platform checks small and close to what they guard, and pass the platform in as a value so tests can cover both.
 
-- **Keys:** `canEncryptSafely` in `src/main/secrets.ts` refuses Linux's fallback to a fixed password.
-- **Shortcuts:** `src/renderer/src/lib/shortcuts.ts` uses ⌘ on macOS and Ctrl+Shift elsewhere. Linux has no application menu, because Electron's default one takes Ctrl+Shift+I.
+- **Keys:** `canEncryptSafely` in `apps/server/src/core/secrets.ts` refuses Linux's fallback to a fixed password.
+- **Shortcuts:** `apps/web/src/lib/shortcuts.ts` uses ⌘ on macOS and Ctrl+Shift elsewhere. Linux has no application menu, because Electron's default one takes Ctrl+Shift+I.
 - **Installing the app:** `scripts/install-app.mjs` and `scripts/release.mjs` are for macOS only, and `canInstallRelease` hides the update button elsewhere.
 - **Terminals:** `node-pty` ships binaries for macOS and compiles when you install on Linux.
 

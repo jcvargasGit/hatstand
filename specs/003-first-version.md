@@ -8,7 +8,8 @@ The text that this file had before was lost. This content is new, written from w
 
 | Phase | State |
 | --- | --- |
-| All | Not started |
+| 1 | Done |
+| The rest | Not started |
 
 A phase changes to “Done” in the same commit that finishes it.
 

@@ -16,13 +16,14 @@ const log = join(root, 'log');
 const clientFolder = join(root, 'clients', 'acme');
 const repo = join(clientFolder, 'acme-api');
 
-const installedDist = join(appRoot, 'node_modules', 'electron', 'dist');
+const electronPackage = join(appRoot, 'apps', 'desktop', 'node_modules', 'electron');
+const installedDist = join(electronPackage, 'dist');
 
 // Returns the folder that holds Electron, and whether it came from the electron package.
 function findElectron() {
   if (process.env.ELECTRON_OVERRIDE_DIST_PATH) return { dir: process.env.ELECTRON_OVERRIDE_DIST_PATH, installed: false };
   // The package writes path.txt even when it could not download Electron, so check the file itself.
-  const pathFile = join(appRoot, 'node_modules', 'electron', 'path.txt');
+  const pathFile = join(electronPackage, 'path.txt');
   if (existsSync(pathFile) && existsSync(join(installedDist, readFileSync(pathFile, 'utf8').trim()))) return { dir: installedDist, installed: true };
   const executable = process.platform === 'darwin' ? 'Electron.app' : 'electron';
   const dir = ['/workspace', dirname(appRoot)].find((candidate) => existsSync(join(candidate, executable)));

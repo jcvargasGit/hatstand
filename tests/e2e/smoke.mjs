@@ -45,7 +45,7 @@ const shot = async (page, name) => {
 };
 
 const app = await electron.launch({
-  args: [appRoot, '--use-mock-keychain'],
+  args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'],
   cwd: appRoot,
   env: {
     ...process.env,

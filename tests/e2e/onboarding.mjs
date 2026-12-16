@@ -106,7 +106,7 @@ const gitConfig = join(root, 'gitconfig');
 writeFileSync(gitConfig, '[user]\n  name = Test Person\n  email = person@zenith.test\n');
 
 const app = await electron.launch({
-  args: [appRoot, '--use-mock-keychain'],
+  args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'],
   cwd: appRoot,
   env: {
     ...process.env,

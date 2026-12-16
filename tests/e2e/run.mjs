@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 
 const SUITES = ['smoke', 'onboarding', 'workspaces', 'productivity', 'review', 'outside-changes', 'clients'];
 const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
+const require = createRequire(join(here, '../../apps/desktop/package.json'));
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((name) => !SUITES.includes(name));
@@ -20,7 +20,7 @@ if (unknown.length > 0) {
 
 const electron = require('electron');
 if (!existsSync(electron)) {
-  console.error(`Electron is not installed, so the app cannot open. Run node node_modules/electron/install.js, or put Electron ${require('electron/package.json').version} in ${dirname(electron)}.`);
+  console.error(`Electron is not installed, so the app cannot open. Run node apps/desktop/scripts/postinstall.mjs, or put Electron ${require('electron/package.json').version} in ${dirname(electron)}.`);
   process.exit(1);
 }
 

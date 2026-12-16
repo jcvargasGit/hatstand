@@ -99,7 +99,7 @@ Not tested yet: a real Linux desktop, x86-64, other distributions, GNOME Keyring
 
 ## Without internet
 
-Without internet, or on a machine that cannot download Electron or build `node-pty`, `pnpm install` warns and finishes. `pnpm test`, `pnpm type-check` and `pnpm build` still work there. The app itself needs Electron to open. Download the Electron zip of the version in `node_modules/electron/package.json` for that machine, check it against `node_modules/electron/checksums.json`, unzip it outside the repository, and set `ELECTRON_OVERRIDE_DIST_PATH` to that folder for `pnpm dev` and `pnpm test:e2e`. On Linux as root, `pnpm dev` adds `--no-sandbox`, which Electron requires there.
+Without internet, or on a machine that cannot download Electron or build `node-pty`, `pnpm install` warns and finishes. `pnpm test`, `pnpm type-check` and `pnpm build` still work there. The app itself needs Electron to open. Download the Electron zip of the version in `apps/desktop/node_modules/electron/package.json` for that machine, check it against `apps/desktop/node_modules/electron/checksums.json`, unzip it outside the repository, and set `ELECTRON_OVERRIDE_DIST_PATH` to that folder for `pnpm dev` and `pnpm test:e2e`. On Linux as root, `pnpm dev` adds `--no-sandbox`, which Electron requires there.
 
 ### Try it without an agent
 

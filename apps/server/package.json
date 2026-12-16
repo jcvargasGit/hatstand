@@ -1,0 +1,27 @@
+{
+  "name": "@hatstand/server",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Owns the data, the keys, git, the agents and the terminals.",
+  "exports": {
+    "./container": "./src/container.ts"
+  },
+  "scripts": {
+    "postinstall": "node scripts/postinstall.mjs",
+    "test": "vitest run",
+    "type-check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hatstand/contract": "workspace:*",
+    "node-pty": "1.1.0",
+    "yaml": "^2.9.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "node-gyp": "^13.1.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

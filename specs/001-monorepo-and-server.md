@@ -109,9 +109,9 @@ Nothing imports from `tests/`, except other tests. `tests/integration/boundaries
 | `src/main/windows.ts`, `src/preload` | `apps/desktop` |
 | The rest of `src/main` | `apps/server/src/core` |
 | `tests/helpers` | `apps/server/test/helpers` |
-| `tests/unit` | Next to what they test: 54 in server, 47 in web, 7 in contract, 1 in desktop, 12 in `tests/integration` |
+| `tests/unit` | Next to what they test: 53 in server, 47 in web, 7 in contract, 14 in `tests/integration` |
 
-The 12 of `tests/integration` are the ten that import both the interface and the main process (`active-folders`, `client-projects`, `closed-work`, `control-repos`, `platform-support`, `productivity`, `task-flow`, `task-review`, `task-view`, `workspaces`), plus `ci-workflow` and `dev-copy`. `release` goes to desktop.
+The 14 of `tests/integration` are the ten that import both the interface and the main process (`active-folders`, `client-projects`, `closed-work`, `control-repos`, `platform-support`, `productivity`, `task-flow`, `task-review`, `task-view`, `workspaces`), plus `ci-workflow`, `dev-copy`, `release` and `new-task-flow`, which read scripts or the Electron window.
 
 ### What has a fixed path today
 
