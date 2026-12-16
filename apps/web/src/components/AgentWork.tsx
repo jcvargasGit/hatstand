@@ -10,6 +10,7 @@ import { api } from '../lib/api';
 import { plural } from '../lib/text';
 import { PanelSection } from './PanelSection';
 import { RepositoryLinks } from './RepositoryLinks';
+import { useCan } from '../lib/platform/platform';
 
 type AgentWorkProps = {
   task: Task;
@@ -25,7 +26,7 @@ type AgentWorkProps = {
   sections: PanelSections;
 };
 
-type FileLinksProps = { title: string; files: { name: string; path: string }[]; onOpen: (path: string) => void };
+type FileLinksProps = { title: string; files: { name: string; path: string }[]; onOpen?: (path: string) => void };
 
 function FileLinks({ title, files, onOpen }: FileLinksProps) {
   if (files.length === 0) return null;
@@ -37,9 +38,13 @@ function FileLinks({ title, files, onOpen }: FileLinksProps) {
       <ul className="agent-work-files">
         {files.map((file) => (
           <li key={file.path}>
-            <button type="button" className="link-button" title={`Open ${file.path} in your editor`} onClick={() => onOpen(file.path)}>
-              {file.name}
-            </button>
+            {onOpen ? (
+              <button type="button" className="link-button" title={`Open ${file.path} in your editor`} onClick={() => onOpen(file.path)}>
+                {file.name}
+              </button>
+            ) : (
+              <span title={file.path}>{file.name}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -54,8 +59,9 @@ export function AgentWork({ task, company, work, documents, outside, hasNotes, s
   const { error, run } = useAction();
   const repos = taskRepositories(company, task);
   const webUrls = useRepositoryLinks(company.id);
-  const open = (path: string) => void run(() => api.openInEditor(company.id, path));
-  const openOutside = (path: string) => void run(async () => void (await api.openTaskChangedFile(task.id, path)));
+  const canOpen = useCan('open-on-server');
+  const open = canOpen ? (path: string) => void run(() => api.openInEditor(company.id, path)) : undefined;
+  const openOutside = canOpen ? (path: string) => void run(async () => void (await api.openTaskChangedFile(task.id, path))) : undefined;
   const inRepo = (repo: RepoWork, files: string[]) => files.map((file) => ({ name: file, path: fileInRepo(repo.path, file) }));
   const created = work.filter((repo) => repo.created.length > 0);
   const changed = work.filter((repo) => repo.changed.length + repo.deleted.length > 0);
@@ -118,7 +124,7 @@ export function AgentWork({ task, company, work, documents, outside, hasNotes, s
 
       <PanelSection title="Files created" className="agent-work-section" open={sections.isOpen('created')} onToggle={() => sections.toggle('created')} actions={count(createdCount)}>
         {createdCount === 0 && <p className="hint">The agent has not created any file yet.</p>}
-        {hasNotes && (
+        {hasNotes && canOpen && (
           <p className="agent-work-notes">
             <button type="button" className="link-button" title="Open the notes file of this task in your editor" onClick={() => void run(async () => void (await api.openTaskNotesInEditor(task.id)))}>
               Task notes

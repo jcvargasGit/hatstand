@@ -401,8 +401,8 @@ export type HatstandEvents = {
   notification: { id: string; title: string; body: string; taskId?: string };
   'session-data': { sessionId: string; data: string; end: number };
   'state-changed': null;
-  /** A task was created in a window of its own, or arrived in another client, for the main window to select. */
-  'task-created': { taskId: string; companyId: string };
+  /** A task was created in a window of its own, or arrived in another client, for the main window to select. `draftId` says which window. */
+  'task-created': { taskId: string; companyId: string; draftId?: string };
   'clone-progress': CloneProgress & { companyId: string };
 };
 

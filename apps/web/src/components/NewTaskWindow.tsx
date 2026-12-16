@@ -9,7 +9,7 @@ import { NewTaskPage } from './NewTaskPage';
 
 type NewTaskWindowProps = { draftId: string };
 
-/** The New task form in a window of its own. The main process keeps the draft, so reloading this window loses nothing. */
+/** The New task form in a window of its own. The server keeps the draft, so reloading this window loses nothing. */
 export function NewTaskWindow({ draftId }: NewTaskWindowProps) {
   const { snapshot, refresh } = useSnapshot();
   const [draft, setDraft] = useState<NewTaskDraft | null | undefined>(undefined);
@@ -33,6 +33,13 @@ export function NewTaskWindow({ draftId }: NewTaskWindowProps) {
     [draftId],
   );
 
+  const finish = async (taskId: string) => {
+    await api.finishNewTaskWindow(draftId, taskId);
+    setDraft(null);
+    // A browser closes only a tab that Hatstand opened. Any other stays, and says that it is finished.
+    window.close();
+  };
+
   if (!snapshot || draft === undefined) return <main className="loading">Opening the task</main>;
   if (draft === null) return <main className="loading">This task was already created or closed. You can close this window.</main>;
 
@@ -42,7 +49,7 @@ export function NewTaskWindow({ draftId }: NewTaskWindowProps) {
   return (
     <div className="shell new-task-window" style={{ '--client': tint, '--ink-on-client': inkOn(tint) } as CSSProperties}>
       <div className="client-view">
-        <NewTaskPage snapshot={active} initialDraft={fitDraft(draft, active)} onDraftChange={keep} onChanged={refresh} onCreated={(taskId) => api.finishNewTaskWindow(draftId, taskId)} />
+        <NewTaskPage snapshot={active} initialDraft={fitDraft(draft, active)} onDraftChange={keep} onChanged={refresh} onCreated={finish} />
       </div>
     </div>
   );

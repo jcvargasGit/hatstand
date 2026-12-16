@@ -40,7 +40,7 @@ export function AgentStep({ company, accounts, onSave }: AgentStepProps) {
         {!status && <span>Checking {account?.name ?? 'your agent'}</span>}
         {status && !status.installed && (
           <>
-            <strong>{agent.name} is not installed on this computer</strong>
+            <strong>{agent.name} is not installed on the computer of Hatstand</strong>
             <span className="hint">Run this in your terminal, then reopen Hatstand so it can find {agent.name}.</span>
             <code>{agent.installCommand}</code>
             <button className="quiet" onClick={check}>

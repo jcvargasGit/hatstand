@@ -34,12 +34,15 @@ async function launchBrowser() {
   throw new Error(`There is no Chrome or Chromium here. Install one, or say where it is with HATSTAND_TEST_BROWSER.\n${problems.join('\n')}`);
 }
 
+/** The server with its made-up world: an agent, GitHub, GitLab, Jira and an editor that are not real. */
+export const SANDBOX = { entry: 'sandbox/main.ts' };
+
 /** Starts everything, runs the suite, and stops everything, also when it fails. */
 export async function withHatstand(name, suite, { env = {}, entry = 'src/main.ts' } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'hatstand-browser-')));
   const home = join(root, 'data');
   const userHome = join(root, 'user');
-  mkdirSync(userHome);
+  mkdirSync(userHome, { recursive: true });
   const port = await freePort();
   let server = null;
   let output = '';
@@ -48,7 +51,7 @@ export async function withHatstand(name, suite, { env = {}, entry = 'src/main.ts
     new Promise((done, fail) => {
       server = spawn(process.execPath, ['--import', 'tsx', entry], {
         cwd: serverFolder,
-        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: userHome, HATSTAND_PATH: process.env.PATH, HATSTAND_HOME: home, HATSTAND_PORT: String(port), ...env },
+        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: userHome, HATSTAND_PATH: process.env.PATH, HATSTAND_HOME: home, HATSTAND_PORT: String(port), HATSTAND_SANDBOX_DIR: root, ...env },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const timer = setTimeout(() => fail(new Error(`The server did not start.\n${output}`)), START_WITHIN_MS);

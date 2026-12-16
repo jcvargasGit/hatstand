@@ -10,7 +10,7 @@ import { RepoFolderBlocked } from './RepoFolderBlocked';
 const STATE_TEXT: Record<CloneProgress['state'], string> = {
   cloning: 'Downloading',
   cloned: 'Downloaded',
-  existing: 'Already on this computer',
+  existing: 'Already on the computer of Hatstand',
   failed: 'Failed',
 };
 

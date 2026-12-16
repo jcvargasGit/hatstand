@@ -316,7 +316,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
         {awake && (
           <button className="nav-row nav-awake" onClick={() => onNavigate({ kind: 'settings' })}>
             <Sun size={16} />
-            <span className="nav-name">Keeping this computer awake</span>
+            <span className="nav-name">Keeping the computer awake</span>
           </button>
         )}
         <ReleaseControl />

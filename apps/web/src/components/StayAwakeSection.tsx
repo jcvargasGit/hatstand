@@ -3,9 +3,9 @@ import type { StayAwakeMode } from '@hatstand/contract/schemas';
 import { useStayAwake } from '../hooks/useStayAwake';
 
 const CHOICES: { mode: StayAwakeMode; label: string }[] = [
-  { mode: 'off', label: 'Off, follow this computer’s settings' },
+  { mode: 'off', label: 'Off, follow its own settings' },
   { mode: 'sessions', label: 'While a session is running' },
-  { mode: 'always', label: 'While Hatstand is open' },
+  { mode: 'always', label: 'While Hatstand runs' },
 ];
 
 export function StayAwakeSection() {
@@ -17,7 +17,7 @@ export function StayAwakeSection() {
         Stay awake
       </h2>
       <label>
-        Keep this computer awake and the screen unlocked
+        Keep the computer of Hatstand awake and its screen unlocked
         <select value={status?.mode ?? 'off'} onChange={(event) => void setMode(event.target.value as StayAwakeMode)}>
           {CHOICES.map((choice) => (
             <option key={choice.mode} value={choice.mode}>
@@ -26,7 +26,7 @@ export function StayAwakeSection() {
           ))}
         </select>
       </label>
-      <p className="hint">{status?.active ? 'Keeping this computer awake now. ' : ''}Closing the lid, locking the screen yourself, or a company security policy can still put it to sleep.</p>
+      <p className="hint">{status?.active ? 'Keeping it awake now. ' : ''}Closing the lid, locking the screen yourself, or a company security policy can still put it to sleep.</p>
     </section>
   );
 }

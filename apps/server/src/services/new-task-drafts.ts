@@ -30,7 +30,7 @@ export function createNewTaskDraftService({ store, emit }: Pick<ServiceContext, 
     finishNewTaskWindow: async (draftId, taskId) => {
       const task = store.findTask(taskId);
       emit('state-changed', null);
-      emit('task-created', { taskId: task.id, companyId: task.companyId });
+      emit('task-created', { taskId: task.id, companyId: task.companyId, draftId });
       windows.close(draftId);
       drafts.delete(draftId);
     },

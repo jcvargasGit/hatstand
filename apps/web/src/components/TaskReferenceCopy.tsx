@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Task } from '@hatstand/contract/schemas';
 import { formatTaskReference } from '@hatstand/contract/task-reference';
 import { useAction } from '../hooks/useAction';
+import { copyText } from '../lib/platform/platform';
 
 const COPIED_MS = 1500;
 
@@ -19,7 +20,7 @@ export function TaskReferenceCopy({ task }: { task: Task }) {
 
   const copy = (text: string) =>
     void run(async () => {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       setCopied(text);
     });
 

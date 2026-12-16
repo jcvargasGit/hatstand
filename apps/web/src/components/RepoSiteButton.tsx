@@ -1,6 +1,6 @@
 import { Globe } from 'lucide-react';
 import { useAction } from '../hooks/useAction';
-import { api } from '../lib/api';
+import { openLink } from '../lib/platform/platform';
 
 type RepoSiteButtonProps = {
   name: string;
@@ -19,7 +19,7 @@ export function RepoSiteButton({ name, webUrl }: RepoSiteButtonProps) {
   const site = siteName(webUrl);
   return (
     <>
-      <button type="button" className="quiet icon-button" disabled={busy} title={`Open on ${site}: ${webUrl}`} aria-label={`Open ${name} on ${site}`} onClick={() => void run(() => api.openLink(webUrl))}>
+      <button type="button" className="quiet icon-button" disabled={busy} title={`Open on ${site}: ${webUrl}`} aria-label={`Open ${name} on ${site}`} onClick={() => void run(() => openLink(webUrl))}>
         <Globe size={14} />
       </button>
       {error && <span className="error">{error}</span>}

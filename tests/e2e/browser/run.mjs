@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SUITES = ['connection'];
+const SUITES = ['connection', 'addresses', 'flows', 'new-task'];
 const here = dirname(fileURLToPath(import.meta.url));
 
 const wanted = process.argv.slice(2);

@@ -6081,3 +6081,91 @@ button.icon-button {
     animation: none;
   }
 }
+
+.page-missing {
+  position: fixed;
+  z-index: 40;
+  top: 0.8rem;
+  right: 1rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+
+.terminal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 1.2rem 0;
+}
+
+.unlock-keys {
+  gap: 0.9rem;
+  width: min(440px, 100%);
+  padding: 1.2rem;
+}
+
+.unlock-keys h2,
+.unlock-keys p {
+  margin: 0;
+}
+
+.unlock-keys label,
+.key-protection,
+.key-protection > label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.key-protection {
+  gap: 0.8rem;
+}
+
+.key-protection > button {
+  align-self: flex-start;
+}
+
+.form-actions,
+.folder-chooser-actions,
+.folder-chooser-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.folder-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.folder-chooser-head code {
+  overflow-wrap: anywhere;
+}
+
+.folder-chooser ul {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.folder-chooser li button {
+  justify-content: flex-start;
+  width: 100%;
+  border: 0;
+}

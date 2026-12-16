@@ -135,6 +135,14 @@ describe('calling a method', () => {
     expect(await creating).toEqual({ id: 'a' });
   });
 
+  it('finishes a call that gives nothing back', async () => {
+    const { connection, last, welcome } = await setup();
+    welcome();
+    const saving = connection.invoke('setSecret', 'acme', 'API_KEY', 'made-up');
+    last().receive({ type: 'result', id: 1, ok: true });
+    expect(await saving).toBeUndefined();
+  });
+
   it.each([
     [{ code: 'REFUSED', message: 'Restore it first.' }, 'Restore it first.'],
     [{ code: 'INVALID_PARAMS', message: 'name: Too long', issues: [{ path: 'name', message: 'Too long' }] }, 'Too long'],

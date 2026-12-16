@@ -17,3 +17,15 @@ To change the screens and see it at once, use `pnpm web` instead.
 3. Rename the task. The line says that what you wrote is kept. Go to another page.
 4. Try to archive a task. It is refused with a message.
 5. Start the server again. The line goes away, and the task has its new name.
+
+## Phase W2: using it every day
+
+`pnpm test:browser` checks the addresses, the main flows and the New task tab. Start the sandbox with `pnpm server:sandbox` and try these in Chrome, Firefox and Safari, because only Chromium is automatic:
+
+1. Open a task, reload, press Back, and open its address in another tab.
+2. Write in a task, and press Back without leaving the field. The text is saved.
+3. Every shortcut: search, next task waiting, backlog, settings, the three views of a task and the full screen of the terminal. New task has no shortcut in a browser, because the browser keeps it.
+4. On Linux, type in a terminal and press Ctrl+W. The browser asks before it closes the tab.
+5. Turn the notifications on in **Settings**, go to another program, and let the agent of a task wait for you. There is one notification, also with two tabs open, and a click opens the task.
+6. Protect the keys with a passphrase, start the server again, and save a key. The page asks for the passphrase and then saves the key.
+7. Drop a file on the page, outside an editor. Nothing happens.

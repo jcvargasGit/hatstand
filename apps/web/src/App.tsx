@@ -15,24 +15,19 @@ import { TaskPanel } from './components/TaskPanel';
 import { TodayPage } from './components/TodayPage';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useSidebarLayout } from './hooks/useSidebarLayout';
+import { usePage } from './hooks/usePage';
 import { useSnapshot } from './hooks/useSnapshot';
 import { api } from './lib/api';
+import { draftAddress, type Page } from './lib/navigation/page';
+import { onNotificationClick } from './lib/platform/notifications';
+import { can, newTaskShortcut, openDraftTab, openedHere } from './lib/platform/platform';
 import { shortcutLabel } from './lib/shortcuts';
 import { draftFromIdea, startDraft } from './lib/new-task-draft';
 import { inkOn, NEUTRAL_TINT, ideaCount, nextWaiting } from './lib/today';
 import { ClientTabs, type ClientTab } from './components/ClientTabs';
 
-export type View =
-  | { kind: 'today'; companyId: string | null }
-  | { kind: 'setup'; companyId: string }
-  | { kind: 'documents'; companyId: string; path?: string }
-  | { kind: 'closed'; companyId: string }
-  | { kind: 'inbox'; companyId: string | null }
-  | { kind: 'hub'; companyId: string }
-  | { kind: 'area'; companyId: string; areaId: string }
-  | { kind: 'settings' }
-  | { kind: 'new-task'; companyId: string | null; areaId?: string; ideaId?: string; playbookId?: string; parentId?: string }
-  | { kind: 'new-client' };
+/** A page as the sidebar sees it: a task is open inside its client. */
+export type View = Exclude<Page, { kind: 'task' }>;
 
 const SECTION_VIEWS = new Set<View['kind']>(['today', 'setup', 'documents', 'closed', 'inbox', 'hub', 'area', 'new-task']);
 
@@ -54,11 +49,12 @@ function clientTabView(tab: ClientTab, companyId: string): View {
 export function App() {
   const { snapshot, refresh } = useSnapshot();
   const layout = useSidebarLayout();
-  const [view, setView] = useState<View>({ kind: 'today', companyId: null });
-  const [taskId, setTaskId] = useState<string | null>(null);
+  const { page, missing, go, replace } = usePage(snapshot);
+  const view: View = page.kind === 'task' ? { kind: 'today', companyId: page.companyId } : page;
+  const taskId = page.kind === 'task' ? page.taskId : null;
   const [searching, setSearching] = useState(false);
 
-  const task = view.kind === 'today' ? snapshot?.tasks.find((item) => item.id === taskId) : undefined;
+  const task = snapshot?.tasks.find((item) => item.id === taskId);
   const viewCompanyId = 'companyId' in view ? view.companyId : null;
   const tintId = task ? task.companyId : viewCompanyId;
   const viewCompany = snapshot?.companies.find((item) => item.id === viewCompanyId);
@@ -67,14 +63,10 @@ export function App() {
 
   const activeCount = snapshot?.companies.filter((company) => !company.archivedAt).length;
 
-  const navigate = (next: View) => {
-    setTaskId(null);
-    setView(next);
-  };
-  const openTask = (id: string, companyId: string | null) => {
-    setTaskId(id);
-    setView({ kind: 'today', companyId });
-  };
+  const navigate: (next: View) => void = go;
+  const openTask = (id: string, companyId: string | null) => go({ kind: 'task', companyId, taskId: id });
+  /** After a form is saved, Back goes to what was before the form. */
+  const openNewTask = (id: string, companyId: string) => replace({ kind: 'task', companyId, taskId: id });
   const openClientSettings = (companyId: string) => navigate({ kind: 'setup', companyId });
 
   const openNextWaiting = () => {
@@ -92,13 +84,13 @@ export function App() {
 
   const commands = useMemo<PaletteCommand[]>(
     () => [
-      { id: 'new-task', title: 'New task', hint: shortcutLabel('N'), run: () => navigate({ kind: 'new-task', companyId: viewCompanyId }) },
+      { id: 'new-task', title: 'New task', hint: newTaskShortcut(), run: () => navigate({ kind: 'new-task', companyId: viewCompanyId }) },
       { id: 'next-waiting', title: 'Next task waiting for you', hint: shortcutLabel('J'), run: openNextWaiting },
       { id: 'inbox', title: 'Open backlog', hint: shortcutLabel('I'), run: () => navigate({ kind: 'inbox', companyId: viewCompanyId }) },
       { id: 'today', title: 'Go to Today', run: () => navigate({ kind: 'today', companyId: null }) },
       { id: 'settings', title: 'Open settings', hint: shortcutLabel(','), run: () => navigate({ kind: 'settings' }) },
       { id: 'awake-sessions', title: 'Stay awake while a session is running', run: () => void api.setStayAwake('sessions') },
-      { id: 'awake-always', title: 'Stay awake while Hatstand is open', run: () => void api.setStayAwake('always') },
+      { id: 'awake-always', title: 'Stay awake while Hatstand runs', run: () => void api.setStayAwake('always') },
       { id: 'awake-off', title: 'Turn off stay awake', run: () => void api.setStayAwake('off') },
       ...(snapshot?.companies.filter((company) => !company.archivedAt) ?? []).flatMap((company) => [
         { id: `inbox-${company.id}`, title: `Backlog for ${company.name}`, run: () => navigate({ kind: 'inbox', companyId: company.id }) },
@@ -118,20 +110,30 @@ export function App() {
     }
     if (result.kind === 'client') navigate({ kind: 'today', companyId: result.companyId });
     if (result.kind === 'file') navigate({ kind: 'documents', companyId: result.companyId, path: result.path });
-    if (result.kind === 'repo') void api.openInEditor(result.companyId, result.path);
+    if (result.kind === 'repo') {
+      if (can('open-on-server')) void api.openInEditor(result.companyId, result.path);
+      else openClientSettings(result.companyId);
+    }
   };
 
   useEffect(() => {
-    if (activeCount === 0 && view.kind === 'today') setView({ kind: 'new-client' });
+    if (activeCount === 0 && view.kind === 'today') replace({ kind: 'new-client' });
   }, [activeCount, view.kind]);
 
   useEffect(
     () =>
-      window.hatstand.on('task-created', ({ taskId: createdId, companyId }) => {
-        void refresh().then(() => openTask(createdId, companyId));
+      window.hatstand.on('task-created', ({ taskId: createdId, companyId, draftId }) => {
+        if (openedHere(draftId)) void refresh().then(() => openTask(createdId, companyId));
       }),
     [refresh],
   );
+
+  useEffect(() => onNotificationClick((id) => openTask(id, null)), []);
+
+  // A tab and its history need a name to tell them apart.
+  useEffect(() => {
+    document.title = task ? `${task.title} - Hatstand` : 'Hatstand';
+  }, [task?.title]);
 
   if (!snapshot) return <main className="loading">Opening your clients</main>;
 
@@ -140,7 +142,7 @@ export function App() {
   const newTaskIdea = view.kind === 'new-task' ? snapshot.tasks.find((item) => item.id === view.ideaId && item.status === 'idea') : undefined;
   const leaveNewTask = () => {
     if (view.kind !== 'new-task') return;
-    navigate(view.ideaId ? { kind: 'inbox', companyId: view.companyId } : { kind: 'today', companyId: view.companyId });
+    replace(view.ideaId ? { kind: 'inbox', companyId: view.companyId } : { kind: 'today', companyId: view.companyId });
   };
 
   return (
@@ -156,6 +158,7 @@ export function App() {
         onChanged={refresh}
       />
       {searching && <CommandPalette snapshot={active} commands={commands} onResult={openSearchResult} onClose={() => setSearching(false)} />}
+      {missing && <p className="page-missing" role="status">{missing}</p>}
       {SECTION_VIEWS.has(view.kind) && (
       <div className="client-view">
       {clientTab && viewCompany && (
@@ -168,7 +171,7 @@ export function App() {
       )}
       {view.kind === 'today' &&
         (task ? (
-          <TaskPanel key={task.id} snapshot={snapshot} task={task} onChanged={refresh} onOpenClient={openClientSettings} onSentBack={(companyId) => navigate({ kind: 'inbox', companyId })} />
+          <TaskPanel key={task.id} snapshot={snapshot} task={task} onChanged={refresh} onOpenClient={openClientSettings} onSentBack={(companyId) => replace({ kind: 'inbox', companyId })} />
         ) : (
           <TodayPage
             snapshot={active}
@@ -201,6 +204,7 @@ export function App() {
           snapshot={snapshot}
           company={viewCompany}
           initialPath={view.path}
+          onShowFile={(path) => replace({ kind: 'documents', companyId: viewCompany.id, path })}
           onOpenClient={openClientSettings}
           onOpenTask={async (id) => {
             await refresh();
@@ -240,15 +244,15 @@ export function App() {
           key={`${view.companyId ?? 'any'}-${view.areaId ?? ''}-${view.ideaId ?? ''}-${view.playbookId ?? 'suggested'}-${view.parentId ?? ''}`}
           snapshot={active}
           initialDraft={newTaskIdea ? draftFromIdea(newTaskIdea, active) : startDraft(active, view.companyId ?? active.companies[0]?.id ?? '', view.areaId, view.playbookId, view.parentId)}
-          onMoveToWindow={async (draft) => {
-            await api.openNewTaskWindow(draft);
+          onMoveToWindow={async (save) => {
+            await openDraftTab(async () => api.openNewTaskWindow(await save()), draftAddress);
             leaveNewTask();
           }}
           onClose={leaveNewTask}
           onChanged={refresh}
           onCreated={async (id, companyId) => {
             await refresh();
-            openTask(id, companyId);
+            openNewTask(id, companyId);
           }}
         />
       )}
@@ -268,7 +272,7 @@ export function App() {
           usedColors={snapshot.companies.map((company) => company.color)}
           onCreated={async (companyId) => {
             await refresh();
-            navigate({ kind: 'setup', companyId });
+            replace({ kind: 'setup', companyId });
           }}
         />
       )}

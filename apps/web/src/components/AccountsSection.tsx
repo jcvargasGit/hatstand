@@ -38,7 +38,7 @@ export function AccountsSection({ snapshot, onChanged }: AccountsSectionProps) {
               <span className="hint">
                 {AGENT_INFO[account.type].name}, {account.label}
                 {account.model ? `, ${account.model}` : ''}
-                {account.configDir ? `, ${account.configDir}` : ', signed in on this computer'}
+                {account.configDir ? `, ${account.configDir}` : ', signed in on the computer of Hatstand'}
                 {account.companyId ? `, only for ${clientName(account.companyId)}` : ''}
               </span>
             </div>

@@ -17,6 +17,7 @@ import { TaskChecklist } from './TaskChecklist';
 import { TaskOutputs } from './TaskOutputs';
 import { TaskPullRequests } from './TaskPullRequests';
 import { workRepositories } from '@hatstand/contract/work-repos';
+import { useCan } from '../lib/platform/platform';
 
 type TaskOverviewProps = {
   item: TodayItem;
@@ -38,6 +39,7 @@ export function TaskOverview({ item, review, notes, account, session, canStart, 
   const journey = taskJourney(item, repos.reduce((total, repo) => total + repo.commits, 0));
   const editor = useAction();
   const editorName = useEditorName();
+  const canOpen = useCan('open-on-server');
   const hasCopies = task.isolated && task.worktrees.length > 0;
   const workRepos = workRepositories(company);
   const reading = workRepos.filter((project) => task.projectIds.includes(project.id) && !task.worktrees.some((worktree) => worktree.projectId === project.id));
@@ -125,10 +127,12 @@ export function TaskOverview({ item, review, notes, account, session, canStart, 
       <section className="overview-card" aria-label="Notes">
         <div className="overview-head">
           <h3>Where it stands</h3>
-          <button className="quiet" disabled={editor.busy} onClick={() => void editor.run(async () => void (await api.openTaskNotesInEditor(task.id)))}>
-            <Pencil size={14} />
-            {editorName ? `Edit in ${editorName}` : 'Edit'}
-          </button>
+          {canOpen && (
+            <button className="quiet" disabled={editor.busy} onClick={() => void editor.run(async () => void (await api.openTaskNotesInEditor(task.id)))}>
+              <Pencil size={14} />
+              {editorName ? `Edit in ${editorName}` : 'Edit'}
+            </button>
+          )}
         </div>
         {isReadyToClose(item) && <p className="hint">{finishedWork(item) === 'merged' ? 'This work is in the main branch. Close the task when you are finished.' : 'The agent reports that nothing is left. Close the task, or reply to the agent.'}</p>}
         <TaskNotes notes={notes} empty="No notes yet. The agent keeps them current, with a short summary, what it did last and what is pending." />
@@ -180,7 +184,7 @@ export function TaskOverview({ item, review, notes, account, session, canStart, 
       <section className={`overview-card${showChangesFirst ? ' overview-changes-first' : ''}`} aria-label="Code">
         <div className="overview-head">
           <h3>{hasCopies ? 'What this task changes' : 'Code'}</h3>
-          {(hasCopies || !task.isolated) && (
+          {canOpen && (hasCopies || !task.isolated) && (
             <button className="quiet" disabled={editor.busy} onClick={() => void editor.run(async () => void (await api.openTaskInEditor(task.id)))}>
               <ExternalLink size={14} />
               {editorName ? `Open in ${editorName}` : 'Open in editor'}

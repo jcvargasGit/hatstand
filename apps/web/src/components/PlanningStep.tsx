@@ -107,7 +107,7 @@ export function PlanningStep({ company, defaultPath, onSave, onChanged }: Planni
             <input aria-label="Folder for the new planning repository" spellCheck={false} value={newFolder} onChange={(event) => setNewFolder(event.target.value)} />
             <button disabled={createSwitch.busy || !newFolder}>Create repository</button>
           </div>
-          <p className="hint">It stays on this computer, with no backup, until you add a remote and push.</p>
+          <p className="hint">It stays on the computer of Hatstand, with no backup, until you add a remote and push.</p>
           {createSwitch.pending && <FolderSwitchWarning pending={createSwitch.pending} defaultPath={defaultPath} busy={createSwitch.busy} onConfirm={createSwitch.confirm} onCancel={createSwitch.cancel} />}
           {createSwitch.error && <p className="error">{createSwitch.error}</p>}
         </form>

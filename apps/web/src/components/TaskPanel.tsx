@@ -33,8 +33,6 @@ type TaskView = 'overview' | 'settings' | 'terminal';
 type TaskPanelProps = {
   snapshot: Snapshot;
   task: Task;
-  /** Shown in a window of its own, so it offers no other window. */
-  inWindow?: boolean;
   onChanged: () => Promise<void>;
   onOpenClient: (companyId: string) => void;
   onSentBack: (companyId: string) => void;
@@ -67,9 +65,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
   useShortcuts({
     '1': () => setView('overview'),
     '2': () => setView('settings'),
-    '3': () => {
-      if (session) setView('terminal');
-    },
+    '3': () => setView('terminal'),
     enter: () => {
       if (view === 'terminal' && session) setTerminalFull((full) => !full);
     },
@@ -131,10 +127,10 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
       setView('terminal');
     });
 
-  const tabs: { id: TaskView; label: string; shortcut: string; disabled?: boolean }[] = [
+  const tabs: { id: TaskView; label: string; shortcut: string }[] = [
     { id: 'overview', label: 'Overview', shortcut: '1' },
     { id: 'settings', label: 'Task settings', shortcut: '2' },
-    { id: 'terminal', label: 'Terminal', shortcut: '3', disabled: !session },
+    { id: 'terminal', label: 'Terminal', shortcut: '3' },
   ];
 
   const taskRepoCount = workRepositories(company).filter((repo) => task.projectIds.includes(repo.id)).length;
@@ -230,8 +226,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
               role="tab"
               className="task-tab"
               aria-selected={view === tab.id}
-              disabled={tab.disabled}
-              title={tab.disabled ? 'Start a session first.' : `${tab.label} ${shortcutLabel(tab.shortcut)}`}
+              title={`${tab.label} ${shortcutLabel(tab.shortcut)}`}
               onClick={() => setView(tab.id)}
             >
               {tab.label}
@@ -323,6 +318,18 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
           onGuideChange={(playbookId) => act(() => api.setTaskGuide(task.id, playbookId))}
           onChanged={onChanged}
         />
+      )}
+
+      {view === 'terminal' && !session && (
+        <div className="terminal-empty">
+          <p className="hint">{finished ? 'This task has no session.' : 'This task has no session yet. Start one to see its terminal here.'}</p>
+          {!finished && (
+            <button disabled={busy || !canStart} onClick={() => void startThen(() => api.startSession(task.id))}>
+              <Play size={14} />
+              Start a session
+            </button>
+          )}
+        </div>
       )}
 
       {view === 'terminal' && session && (

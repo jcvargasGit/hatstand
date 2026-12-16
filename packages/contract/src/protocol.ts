@@ -33,7 +33,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 export type ClientMessage = z.input<typeof clientMessageSchema>;
 
 export const answerSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), result: z.unknown() }),
+  z.object({ ok: z.literal(true), result: z.unknown().optional() }),
   z.object({ ok: z.literal(false), error: callErrorSchema }),
 ]);
 export type Answer = z.infer<typeof answerSchema>;

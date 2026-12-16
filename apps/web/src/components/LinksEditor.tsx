@@ -2,7 +2,7 @@ import { ExternalLink, Plus, X } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { clientLinkSchema, type ClientLink } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
-import { api } from '../lib/api';
+import { openLink } from '../lib/platform/platform';
 
 type LinksEditorProps = {
   links: ClientLink[];
@@ -39,7 +39,7 @@ export function LinksEditor({ links, suggestions, onChange }: LinksEditorProps) 
         <ul className="links-list">
           {links.map((link) => (
             <li key={link.id}>
-              <button type="button" className="links-open" title={link.url} onClick={() => void run(() => api.openLink(link.url))}>
+              <button type="button" className="links-open" title={link.url} onClick={() => void run(() => openLink(link.url))}>
                 <ExternalLink size={14} />
                 <span>{link.label}</span>
               </button>

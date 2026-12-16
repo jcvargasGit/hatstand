@@ -1,4 +1,4 @@
-const isMac = () => /mac/i.test(navigator.platform);
+export const isMac = () => /mac/i.test(navigator.platform);
 
 export const isCommandKey = (event: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>) => (isMac() ? event.metaKey : event.ctrlKey && event.shiftKey);
 
@@ -9,7 +9,7 @@ export const shortcutKey = ({ key, code, shiftKey }: Pick<KeyboardEvent, 'key' |
   return key.toLowerCase();
 };
 
-export const shortcutLabel =(key: string) => (isMac() ? `⌘${key}` : `Ctrl+Shift+${key}`);
+export const shortcutLabel = (key: string) => (isMac() ? `⌘${key}` : `Ctrl+Shift+${key}`);
 
 export const submitShortcutLabel = () => (isMac() ? '⌘ Enter' : 'Ctrl+Enter');
 

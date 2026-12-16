@@ -196,7 +196,7 @@ describe('a task being written in a window of its own', () => {
     await drafts.finishNewTaskWindow(draftId, task.id);
     expect(emitted).toEqual([
       { event: 'state-changed', payload: null },
-      { event: 'task-created', payload: { taskId: task.id, companyId: 'acme' } },
+      { event: 'task-created', payload: { taskId: task.id, companyId: 'acme', draftId } },
     ]);
     expect(windows.close).toHaveBeenCalledExactlyOnceWith(draftId);
   });

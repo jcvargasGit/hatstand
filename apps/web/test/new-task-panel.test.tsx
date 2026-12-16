@@ -44,6 +44,7 @@ const idea = taskSchema.parse({ id: 'idea-1', companyId: 'acme', title: 'Export 
 const written: NewTaskDraft = { ...startDraft(snapshot, 'acme'), title: 'Half a title', description: 'Half a sentence', playbookId: 'bug', guideChosen: true, areaId: 'pay', areaChosen: true, projectIds: ['api', 'web'], priority: 'high', isolated: false };
 
 beforeEach(() => {
+  vi.spyOn(window, 'close').mockImplementation(() => {});
   invoke.mockReset();
   invoke.mockImplementation(async (method: string, ...args: unknown[]) => {
     if (method === 'listPlaybooks') return { playbooks: [{ id: 'bug', name: 'Investigate a bug', steps: [{ name: 'a', prompt: 'b' }], origin: 'built-in' }], problems: [] };
@@ -240,11 +241,12 @@ describe('keeping what is written as a draft', () => {
 
   it('hands the draft over to the window of its own, saved first', async () => {
     savesAs('draft-1');
-    const onMoveToWindow = vi.fn(async () => {});
+    const moved = vi.fn();
+    const onMoveToWindow = async (save: () => Promise<NewTaskDraft>) => void moved(await save());
     renderPage(startDraft(snapshot, 'acme'), { onMoveToWindow });
     await userEvent.type(screen.getByLabelText('Task title'), 'Half a title');
     await userEvent.click(screen.getByRole('button', { name: 'Open in new window' }));
-    await waitFor(() => expect(onMoveToWindow).toHaveBeenCalledWith(expect.objectContaining({ title: 'Half a title', draftId: 'draft-1' })));
+    await waitFor(() => expect(moved).toHaveBeenCalledWith(expect.objectContaining({ title: 'Half a title', draftId: 'draft-1' })));
   });
 });
 
@@ -297,14 +299,15 @@ describe('writing a subtask of an epic', () => {
 
 describe('moving the form to a window of its own', () => {
   it('hands over everything written and chosen so far', async () => {
-    const onMoveToWindow = vi.fn(async () => {});
+    const moved = vi.fn();
+    const onMoveToWindow = async (save: () => Promise<NewTaskDraft>) => void moved(await save());
     renderPage(startDraft(snapshot, 'acme'), { onMoveToWindow });
     await userEvent.type(screen.getByLabelText('Task title'), 'Half a title');
     await userEvent.type(screen.getByLabelText('Description'), 'Half a sentence');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'high');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Code/ }), 'shared');
     await userEvent.click(screen.getByRole('button', { name: 'Open in new window' }));
-    expect(onMoveToWindow).toHaveBeenCalledWith(expect.objectContaining({ title: 'Half a title', description: 'Half a sentence', priority: 'high', isolated: false, companyId: 'acme' }));
+    expect(moved).toHaveBeenCalledWith(expect.objectContaining({ title: 'Half a title', description: 'Half a sentence', priority: 'high', isolated: false, companyId: 'acme' }));
     expect(invoke).not.toHaveBeenCalledWith('createTask', expect.anything());
   });
 

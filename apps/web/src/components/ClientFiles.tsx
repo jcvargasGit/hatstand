@@ -7,6 +7,7 @@ import { buildFileTree } from '../lib/file-tree';
 import { plural } from '../lib/text';
 import { DocumentPreview } from './DocumentPreview';
 import { FileTree } from './FileTree';
+import { useCan } from '../lib/platform/platform';
 
 type ClientFilesProps = {
   companyId: string;
@@ -28,6 +29,7 @@ export function ClientFiles({ companyId, scope, refreshKey, onOpenTask, openPath
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const editorName = useEditorName();
+  const canOpen = useCan('open-on-server');
   const files = allFiles.filter((file) => file.scope === scope && (!onlyFolder || file.folder.endsWith(onlyFolder)));
   const term = filter.trim().toLowerCase();
   const shown = files.filter((file) => file.name.toLowerCase().includes(term));
@@ -39,8 +41,8 @@ export function ClientFiles({ companyId, scope, refreshKey, onOpenTask, openPath
     if (!openPath || !allFiles.some((file) => file.path === openPath)) return;
     setSelectedPath(openPath);
     onOpened?.();
-    void run(async () => void (await api.openClientFileInEditor(companyId, openPath)));
-  }, [openPath, allFiles, companyId, run]);
+    if (canOpen) void run(async () => void (await api.openClientFileInEditor(companyId, openPath)));
+  }, [openPath, allFiles, companyId, run, canOpen]);
 
   if (files.length === 0) return null;
 

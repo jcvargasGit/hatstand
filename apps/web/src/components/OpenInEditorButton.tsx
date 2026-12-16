@@ -2,6 +2,8 @@ import { Code2, ExternalLink } from 'lucide-react';
 import { useAction } from '../hooks/useAction';
 import { useEditorName } from '../hooks/useEditorName';
 import { api } from '../lib/api';
+import { useCan } from '../lib/platform/platform';
+import { CopyPathButton } from './CopyPathButton';
 
 type OpenInEditorButtonProps = {
   companyId: string;
@@ -19,6 +21,7 @@ type OpenInEditorButtonProps = {
 export function OpenInEditorButton({ companyId, path, what, label, iconOnly = false }: OpenInEditorButtonProps) {
   const { error, busy, run } = useAction();
   const editor = useEditorName() ?? 'your editor';
+  if (!useCan('open-on-server')) return <CopyPathButton path={path} what={what} iconOnly={iconOnly} />;
   return (
     <>
       <button

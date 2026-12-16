@@ -141,7 +141,9 @@ type Platform = {
 };
 ```
 
-The answer comes from the server (`computerFeatures`), from `local` in the first message, and from the shell or the browser.
+The answer comes from the server (`computerFeatures`), from `local` in the first message, and from the shell or the browser. Until W4 there is one more, `system-dialogs`, for the Electron app of today.
+
+The screens use these as functions of `lib/platform`, and not as one object, so each one imports only what it needs.
 
 | Today, in Electron | On the computer of the server | On another one |
 | --- | --- | --- |
@@ -155,6 +157,7 @@ The answer comes from the server (`computerFeatures`), from `local` in the first
 | Keep the computer awake | The server | The same, and the text says it is the computer of the server |
 | Update the macOS app | Hidden | Hidden |
 
+- Every tab of a device hears that a task was created. `task-created` says the draft, and only the tab that opened it shows the task.
 - The New task tab opens empty on the click and receives its address after the draft is saved. A browser blocks a tab that opens later.
 - The texts that say “this computer” or “while Hatstand is open” say what is true now: the computer of the server, and while the server runs.
 - A file dropped outside a place that takes files does nothing. Otherwise the browser would open it instead of Hatstand.

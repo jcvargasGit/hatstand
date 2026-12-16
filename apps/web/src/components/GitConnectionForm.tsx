@@ -85,7 +85,7 @@ export function GitConnectionForm({ company, listError, onConnected }: GitConnec
         </p>
       )}
       <p className="hint">
-        {keyServicePermissions(provider)} It is encrypted with your system keychain and used only for this client.{' '}
+        {keyServicePermissions(provider)} It is encrypted, and used only for this client.{' '}
         {link && (
           <a href={link} target="_blank" rel="noreferrer">
             Create a token <ExternalLink size={12} />

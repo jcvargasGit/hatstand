@@ -4,6 +4,7 @@ import type { ClientFile } from '@hatstand/contract/api';
 import { useAction } from '../hooks/useAction';
 import { api } from '../lib/api';
 import { MarkdownView } from './MarkdownView';
+import { useCan } from '../lib/platform/platform';
 
 type DocumentPreviewProps = {
   companyId: string;
@@ -18,6 +19,7 @@ const isMarkdown = (name: string) => /\.mdx?$/i.test(name);
 export function DocumentPreview({ companyId, file, freshness, editorName, onOpenTask }: DocumentPreviewProps) {
   const [content, setContent] = useState<string | null>(null);
   const { error, busy, run } = useAction();
+  const canOpen = useCan('open-on-server');
 
   useEffect(() => {
     void run(async () => setContent((await api.readClientFile(companyId, file.path)).content));
@@ -27,10 +29,12 @@ export function DocumentPreview({ companyId, file, freshness, editorName, onOpen
     <section className="doc-preview" aria-label={`Preview of ${file.name}`}>
       <header className="doc-preview-bar">
         <strong title={file.path}>{file.name}</strong>
-        <button className="quiet" disabled={busy} onClick={() => void run(async () => void (await api.openClientFileInEditor(companyId, file.path)))}>
-          <ExternalLink size={14} />
-          {editorName ? `Edit in ${editorName}` : 'Open file'}
-        </button>
+        {canOpen && (
+          <button className="quiet" disabled={busy} onClick={() => void run(async () => void (await api.openClientFileInEditor(companyId, file.path)))}>
+            <ExternalLink size={14} />
+            {editorName ? `Edit in ${editorName}` : 'Open file'}
+          </button>
+        )}
         <button
           className="quiet"
           disabled={busy}

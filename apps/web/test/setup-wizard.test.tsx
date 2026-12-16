@@ -149,7 +149,7 @@ describe('SetupWizard', () => {
     cleanup();
     answer({ checkAgent: { installed: false, signedIn: false } });
     await renderWizard({ ...empty, origin: 'scratch' });
-    expect(await screen.findByText(/not installed on this computer/)).toBeTruthy();
+    expect(await screen.findByText(/not installed on the computer of Hatstand/)).toBeTruthy();
   });
 
   it('saves a change made in a step', async () => {

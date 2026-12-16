@@ -19,7 +19,8 @@ type TaskBoardCardProps = {
   onSelect: () => void;
   onMove: (lane: LaneId) => void;
   onStop: () => void;
-  onOpenInEditor: () => void;
+  /** Without it, this device cannot open the copies. */
+  onOpenInEditor?: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
 };
@@ -95,7 +96,7 @@ export function TaskBoardCard({ card, showClient, accounts, busy, onSelect, onMo
               </button>
             )
           )}
-          {task.isolated && worktree && (
+          {onOpenInEditor && task.isolated && worktree && (
             <button className="quiet" disabled={busy} aria-label={`Open copies of ${title} in the editor`} title="Open in the editor" onClick={onOpenInEditor}>
               <ExternalLink size={13} />
             </button>

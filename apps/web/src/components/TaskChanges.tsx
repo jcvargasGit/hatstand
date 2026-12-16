@@ -7,6 +7,7 @@ import { useTaskChanges } from '../hooks/useTaskChanges';
 import { api } from '../lib/api';
 import { plural } from '../lib/text';
 import { OutsideChangesList } from './OutsideChangesList';
+import { useCan } from '../lib/platform/platform';
 
 type TaskChangesProps = {
   task: Task;
@@ -41,6 +42,7 @@ export function TaskChanges({ task, refreshKey }: TaskChangesProps) {
   const outside = useOutsideChanges(task.id, refreshKey);
   const [open, setOpen] = useState<OpenDiff | null>(null);
   const [showOlder, setShowOlder] = useState(false);
+  const canOpen = useCan('open-on-server');
   const olderFiles = reports.reduce((count, repo) => count + repo.before.length, 0);
 
   const fileList = (repo: RepoChanges, title: string, files: FileChange[]) =>
@@ -89,10 +91,12 @@ export function TaskChanges({ task, refreshKey }: TaskChangesProps) {
             <strong>{repo.name}</strong>
             {repo.branch && <span className="hint">{repo.branch}</span>}
             <span className="hint">{changeSummary(repo)}</span>
-            <button className="quiet" aria-label={`Open ${repo.name} in editor`} onClick={() => void run(() => api.openInEditor(task.companyId, repo.path))}>
-              <ExternalLink size={14} />
-              Open in editor
-            </button>
+            {canOpen && (
+              <button className="quiet" aria-label={`Open ${repo.name} in editor`} onClick={() => void run(() => api.openInEditor(task.companyId, repo.path))}>
+                <ExternalLink size={14} />
+                Open in editor
+              </button>
+            )}
           </p>
           {fileList(repo, 'Not committed', repo.changes)}
           {fileList(repo, 'Committed on this branch', repo.committed.filter((change) => !repo.changes.some((other) => other.path === change.path)))}

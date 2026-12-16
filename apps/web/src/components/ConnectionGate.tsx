@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useConnection } from '../hooks/useConnection';
 import type { ServerConnection } from '../lib/connection/client';
 import { PairPage } from './PairPage';
+import { UnlockKeysDialog } from './UnlockKeysDialog';
 
 type ConnectionGateProps = { connection: ServerConnection; children: ReactNode };
 
@@ -28,6 +29,7 @@ export function ConnectionGate({ connection, children }: ConnectionGateProps) {
         </p>
       )}
       {children}
+      <UnlockKeysDialog />
     </div>
   );
 }

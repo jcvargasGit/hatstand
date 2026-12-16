@@ -21,8 +21,8 @@ type NewTaskPageProps = {
   initialDraft: NewTaskDraft;
   /** Told every change, so a window of its own can keep the draft safe. */
   onDraftChange?: (draft: NewTaskDraft) => void;
-  /** Moves the form to a window of its own. Without it, the form is already in one. */
-  onMoveToWindow?: (draft: NewTaskDraft) => Promise<void>;
+  /** Moves the form to a window of its own. Without it, the form is already in one. It saves the form when the window is open. */
+  onMoveToWindow?: (save: () => Promise<NewTaskDraft>) => Promise<void>;
   onClose?: () => void;
   onCreated: (taskId: string, companyId: string) => Promise<void>;
   onChanged: () => Promise<void>;
@@ -115,7 +115,7 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
         </div>
         <div className="panel-actions">
           {onMoveToWindow && (
-            <button type="button" className="quiet" title="Keep writing in a window of its own. Nothing you wrote is lost." disabled={busy} onClick={() => void run(async () => onMoveToWindow({ ...form, draftId: (await saving.flush()) ?? undefined }))}>
+            <button type="button" className="quiet" title="Keep writing in a window of its own. Nothing you wrote is lost." disabled={busy} onClick={() => void run(async () => onMoveToWindow(async () => ({ ...form, draftId: (await saving.flush()) ?? undefined })))}>
               <ExternalLink size={14} />
               Open in new window
             </button>

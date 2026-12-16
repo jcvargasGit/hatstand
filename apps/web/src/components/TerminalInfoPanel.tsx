@@ -15,6 +15,7 @@ import { AgentWork } from './AgentWork';
 import { MarkdownComposer } from './MarkdownComposer';
 import { MarkdownView } from './MarkdownView';
 import { PanelSection } from './PanelSection';
+import { useCan } from '../lib/platform/platform';
 
 const UPDATE_TIMEOUT_MS = 120_000;
 /** How often the files are read again while the agent works, so the person never has to refresh. */
@@ -54,6 +55,7 @@ export function TerminalInfoPanel({ task, company, session, notes, onLeave }: Te
     return () => clearTimeout(timer);
   }, [updating]);
 
+  const canOpen = useCan('open-on-server');
   const openPath = useCallback((path: string) => void run(() => api.openInEditor(company.id, path)), [run, company.id]);
 
   const blocked = summaryBlockedReason(session.state, session.draft);
@@ -87,17 +89,17 @@ export function TerminalInfoPanel({ task, company, session, notes, onLeave }: Te
       >
         {hasSummary ? (
           <div className="terminal-summary-body">
-            {summary && <MarkdownView text={summary} onOpenPath={openPath} />}
+            {summary && <MarkdownView text={summary} onOpenPath={canOpen ? openPath : undefined} />}
             {lastDone && (
               <>
                 <h4>Last done</h4>
-                <MarkdownView text={lastDone} onOpenPath={openPath} />
+                <MarkdownView text={lastDone} onOpenPath={canOpen ? openPath : undefined} />
               </>
             )}
             {pending && (
               <>
                 <h4>Pending</h4>
-                <MarkdownView text={pending} onOpenPath={openPath} />
+                <MarkdownView text={pending} onOpenPath={canOpen ? openPath : undefined} />
               </>
             )}
           </div>

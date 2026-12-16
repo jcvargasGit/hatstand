@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { FolderSwitchWarning } from './FolderSwitchWarning';
 import { PastFolders } from './PastFolders';
 import { PathPicker } from './PathPicker';
+import { useCan } from '../lib/platform/platform';
 
 type ActiveFolderProps = {
   companyId: string;
@@ -21,6 +22,7 @@ type ActiveFolderProps = {
 };
 
 export function ActiveFolder({ companyId, section, title, hint, defaultPath, customPath, warnInsideGit = false, warnNotPlugin = false, onChange }: ActiveFolderProps) {
+  const canOpen = useCan('open-on-server');
   const { pending, error, busy, run, switchTo, goBackToDefault, confirm, cancel } = useFolderSwitch(companyId, section, onChange);
   const [warning, setWarning] = useState<string | null>(null);
   const pastFolders = usePastFolders(companyId, section, customPath);
@@ -48,10 +50,12 @@ export function ActiveFolder({ companyId, section, title, hint, defaultPath, cus
       <p className="file-row">
         <span className="repo-chip">{customPath ? 'Custom' : 'Default'}</span>
         <span className="path">{customPath ?? defaultPath}</span>
-        <button className="quiet" onClick={() => void run(() => api.openClientFolder(companyId, section))}>
-          <FolderOpen size={15} />
-          Open folder
-        </button>
+        {canOpen && (
+          <button className="quiet" onClick={() => void run(() => api.openClientFolder(companyId, section))}>
+            <FolderOpen size={15} />
+            Open folder
+          </button>
+        )}
         {customPath && (
           <button className="quiet" disabled={busy} onClick={goBackToDefault}>
             Go back to the default folder

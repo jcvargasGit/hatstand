@@ -15,6 +15,7 @@ import { MarkdownField } from './MarkdownField';
 import { RepoPicker } from './RepoPicker';
 import { TaskNumber } from './TaskNumber';
 import { areaFolder, defaultArea, isDefaultArea } from '@hatstand/contract/areas';
+import { useCan } from '../lib/platform/platform';
 
 type AreaPageProps = {
   snapshot: Snapshot;
@@ -39,6 +40,7 @@ export function AreaPage({ snapshot, company, area, onChanged, onBack, onNewTask
   const [confirming, setConfirming] = useState(false);
   const { error, busy, run } = useAction();
   const editorName = useEditorName();
+  const canOpen = useCan('open-on-server');
   const tasks = snapshot.tasks.filter((task) => task.subdomainId === area.id && task.status !== 'idea' && !task.archivedAt);
   const wholeRepos = workRepositories(company).filter((repo) => !repo.splitByFolder);
   const tabs: { id: AreaTab; label: string; count?: number }[] = [
@@ -94,18 +96,20 @@ export function AreaPage({ snapshot, company, area, onChanged, onBack, onNewTask
           </button>
           <h2>{area.name}</h2>
         </div>
-        <button
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              await api.openAreaInEditor(company.id, area.id);
-              setOpened(true);
-            })
-          }
-        >
-          <FolderOpen size={15} />
-          {editorName ? `Open area in ${editorName}` : 'Open area in your editor'}
-        </button>
+        {canOpen && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await api.openAreaInEditor(company.id, area.id);
+                setOpened(true);
+              })
+            }
+          >
+            <FolderOpen size={15} />
+            {editorName ? `Open area in ${editorName}` : 'Open area in your editor'}
+          </button>
+        )}
       </header>
       <p className="hint">{opened ? `Opened${editorName ? ` in ${editorName}` : ''}. What you change there shows here when you come back.` : area.description || 'Private to you, outside every repository. Agents read these files in the tasks of this area.'}</p>
 

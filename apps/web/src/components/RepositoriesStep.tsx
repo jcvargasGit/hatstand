@@ -24,7 +24,7 @@ export function RepositoriesStep({ company, defaultFolder, onSave, onChanged }: 
       <section className="repo-group" aria-labelledby="repo-group-add">
         <header>
           <h3 id="repo-group-add">Add repositories</h3>
-          <p className="hint">Download them, or point Hatstand to the ones already on this computer.</p>
+          <p className="hint">Download them, or point Hatstand to the ones already on the computer of Hatstand.</p>
         </header>
         <fieldset className="source-choice">
           <legend className="visually-hidden">How to add repositories</legend>

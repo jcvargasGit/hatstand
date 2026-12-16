@@ -137,12 +137,12 @@ try {
   assert.equal((await invoke('getStayAwake')).active, false);
   await page.keyboard.press(shortcut(','));
   await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
-  await page.getByLabel('Keep this computer awake and the screen unlocked').selectOption('always');
-  await page.getByText('Keeping this computer awake now.').waitFor();
-  await page.getByRole('button', { name: 'Keeping this computer awake' }).waitFor();
+  await page.getByLabel('Keep the computer of Hatstand awake and its screen unlocked').selectOption('always');
+  await page.getByText('Keeping it awake now.').waitFor();
+  await page.getByRole('button', { name: 'Keeping the computer awake' }).waitFor();
   await shot('prod-settings');
-  await page.getByLabel('Keep this computer awake and the screen unlocked').selectOption('sessions');
-  await page.getByText('Keeping this computer awake now.').waitFor({ state: 'detached' });
+  await page.getByLabel('Keep the computer of Hatstand awake and its screen unlocked').selectOption('sessions');
+  await page.getByText('Keeping it awake now.').waitFor({ state: 'detached' });
   assert.equal((await invoke('getStayAwake')).active, false);
 
   await app.close();

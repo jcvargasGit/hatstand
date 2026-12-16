@@ -25,6 +25,7 @@ import { RepositoriesStep } from './RepositoriesStep';
 import { SecretsSection } from './SecretsSection';
 import { PlanningStep } from './PlanningStep';
 import { SubdomainSuggestions } from './SubdomainSuggestions';
+import { useCan } from '../lib/platform/platform';
 
 type SetupWizardProps = {
   snapshot: Snapshot;
@@ -67,7 +68,7 @@ const STEP_TEXT: Record<SetupStepId, { title: string; why: string; used?: string
     title: 'Client planning',
     why: 'The place for this client\u2019s plans, tickets, specs and decisions: work that should outlast a single task.',
     used: 'Every session can reach this folder, and agents save lasting work there. Task notes stay their working draft.',
-    example: 'The default folder is private to this computer and has no git. To keep plans in git, create a repository here or choose your team\u2019s. Agents commit there only in planning and design tasks, and they do not push unless you ask.',
+    example: 'The default folder is private to the computer of Hatstand and has no git. To keep plans in git, create a repository here or choose your team\u2019s. Agents commit there only in planning and design tasks, and they do not push unless you ask.',
   },
   'llm-config': {
     title: 'LLM config',
@@ -83,7 +84,7 @@ const STEP_TEXT: Record<SetupStepId, { title: string; why: string; used?: string
   },
   keys: {
     title: 'Keys and secrets',
-    why: 'Each client has its own tokens for Jira, GitHub, GitLab and other tools. They are encrypted with your system keychain and reach agents only in this client’s sessions, so accounts never mix. Each key shows what it is used for and whether it still works.',
+    why: 'Each client has its own tokens for Jira, GitHub, GitLab and other tools. They are encrypted and reach agents only in this client’s sessions, so accounts never mix. Each key shows what it is used for and whether it still works.',
     example: 'Values are never shown again. To change a key, replace it. Sessions already running keep the old value until they restart.',
   },
   protection: {
@@ -117,6 +118,7 @@ function SetupSteps({
   onOpenArea,
   readiness,
 }: SetupWizardProps & { readiness: ClientReadiness }) {
+  const canOpen = useCan('open-on-server');
   const steps = setupSteps(company);
   const [step, setStep] = useState(() => firstOpenStep(steps, readiness, company.origin));
   const { error, run } = useAction();
@@ -179,7 +181,7 @@ function SetupSteps({
           addLabel="Choose instructions file"
           value={company.context.instructionsFile}
           onChange={(instructionsFile) => saveContext({ instructionsFile })}
-          onOpen={() => void run(() => api.openClientFolder(company.id, 'instructions'))}
+          onOpen={canOpen ? () => void run(() => api.openClientFolder(company.id, 'instructions')) : undefined}
         />
         <FileField
           label="MCP servers"

@@ -5,6 +5,7 @@ import { Terminal } from '@xterm/xterm';
 import { useEffect, useRef } from 'react';
 import { api } from '../lib/api';
 import { terminalKeySequence } from '../lib/terminal-keys';
+import { askBeforeLeaving, openLink, terminalKeysCloseTheTab } from '../lib/platform/platform';
 import { onReconnected } from '../lib/connection/connect';
 import { createTerminalReader } from '../lib/terminal-output';
 import { wheelSensitivity } from '../lib/terminal-scroll';
@@ -31,7 +32,7 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
     terminal.loadAddon(fit);
     terminal.loadAddon(new Unicode11Addon());
     terminal.unicode.activeVersion = '11';
-    terminal.loadAddon(new WebLinksAddon((_event, url) => void api.openLink(url)));
+    terminal.loadAddon(new WebLinksAddon((_event, url) => void openLink(url).catch(() => undefined)));
     terminal.attachCustomKeyEventHandler((event) => {
       const sequence = terminalKeySequence(event);
       if (sequence === null) return true;
@@ -40,6 +41,10 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
       return false;
     });
     terminal.open(element);
+    const onFocus = () => askBeforeLeaving('terminal', terminalKeysCloseTheTab());
+    const onBlur = () => askBeforeLeaving('terminal', false);
+    terminal.textarea?.addEventListener('focus', onFocus);
+    terminal.textarea?.addEventListener('blur', onBlur);
     instance.current = terminal;
 
     const matchWheelSpeed = (event: WheelEvent) => {
@@ -67,6 +72,10 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     resize();
+    // The size of a letter is only right with its own font.
+    void document.fonts?.load('13px "JetBrains Mono Variable"').then(() => {
+      if (instance.current === terminal) resize();
+    });
     terminal.focus();
 
     return () => {
@@ -76,6 +85,7 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
       stopData();
       stopReconnected();
       instance.current = null;
+      onBlur();
       terminal.dispose();
     };
   }, [sessionId]);

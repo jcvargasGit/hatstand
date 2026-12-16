@@ -27,7 +27,7 @@ function localWork(folder: BlockedFolder): string | null {
     folder.uncommitted > 0 && `${plural(folder.uncommitted, 'file has', 'files have')} changes that are not committed`,
     folder.unpushed > 0 && `${plural(folder.unpushed, 'commit is', 'commits are')} on no remote`,
   ].filter(Boolean);
-  return parts.length > 0 ? `Only on this computer: ${parts.join(', and ')}.` : 'Hatstand found no changes that are only on this computer.';
+  return parts.length > 0 ? `Only on the computer of Hatstand: ${parts.join(', and ')}.` : 'Hatstand found no changes that are only on the computer of Hatstand.';
 }
 
 export function RepoFolderBlocked({ companyId, baseDir, repoPath, onDownload, onCancel }: RepoFolderBlockedProps) {
@@ -75,7 +75,7 @@ export function RepoFolderBlocked({ companyId, baseDir, repoPath, onDownload, on
           <p>{contents(folder)}</p>
           {work && <p>{work}</p>}
           <p>
-            Hatstand moves the whole folder to the trash of this computer, and downloads {name} in its place. You can get the folder back from the trash until you
+            Hatstand moves the whole folder to the trash of the computer of Hatstand, and downloads {name} in its place. You can get the folder back from the trash until you
             empty it.
           </p>
           <label className="stacked-field" htmlFor={inputId}>

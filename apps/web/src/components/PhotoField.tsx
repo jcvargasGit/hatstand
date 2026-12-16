@@ -32,7 +32,7 @@ export function PhotoField({ company, onChanged }: PhotoFieldProps) {
   return (
     <div className="field-block">
       <h3>Photo</h3>
-      <p className="hint">Paste a link to an image, for example from Google Images. Hatstand saves a copy on this computer.</p>
+      <p className="hint">Paste a link to an image, for example from Google Images. Hatstand saves a copy on the computer of Hatstand.</p>
       <div className="photo-field">
         <ClientAvatar company={company} size="large" />
         <form className="inline-form photo-form" onSubmit={submit}>

@@ -345,13 +345,14 @@ describe('TaskPanel', () => {
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('updateTask', 't', { title: 'Fix sign-in', customTitle: true }));
   });
 
-  it('opens on the overview, with the settings in their own view, and the terminal needs a session', async () => {
+  it('opens on the overview, with the settings in their own view, and the terminal offers to start a session', async () => {
     renderPanel(task({ description: 'Users are logged out after a minute.', projectIds: ['api'] }));
     expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Where this task is' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Changes' })).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Terminal' }).disabled).toBe(true);
+    await userEvent.click(screen.getByRole('tab', { name: 'Terminal' }));
+    expect(screen.getByRole('button', { name: 'Start a session' })).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'Task settings' }));
     const settings = within(screen.getByRole('region', { name: 'Task settings' }));
     expect(settings.getByRole('button', { name: 'Description' })).toBeTruthy();

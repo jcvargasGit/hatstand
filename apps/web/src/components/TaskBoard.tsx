@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { boardLanes, moveOnBoard, type BoardCard, type LaneId } from '../lib/board';
 import { doneWarning } from '../lib/task-journey';
 import { TaskBoardCard } from './TaskBoardCard';
+import { useCan } from '../lib/platform/platform';
 
 type TaskBoardProps = {
   snapshot: Snapshot;
@@ -19,6 +20,7 @@ export function TaskBoard({ snapshot, companyId, onSelectTask, onOpenClosed, onC
   const [dropLane, setDropLane] = useState<LaneId | null>(null);
   const [closing, setClosing] = useState<{ card: BoardCard; warning: string } | null>(null);
   const { error, busy, run } = useAction();
+  const canOpen = useCan('open-on-server');
 
   const move = (card: BoardCard, lane: LaneId) => {
     const warning = lane === 'done' && moveOnBoard(card, lane).kind === 'patch' ? doneWarning(card) : null;
@@ -103,7 +105,7 @@ export function TaskBoard({ snapshot, companyId, onSelectTask, onOpenClosed, onC
                   onStop={() => {
                     if (card.session) void act(() => api.stopSession(card.session?.id ?? ''));
                   }}
-                  onOpenInEditor={() => void act(() => api.openTaskInEditor(card.task.id))}
+                  onOpenInEditor={canOpen ? () => void act(() => api.openTaskInEditor(card.task.id)) : undefined}
                   onDragStart={() => setDragging(card)}
                   onDragEnd={() => {
                     setDragging(null);

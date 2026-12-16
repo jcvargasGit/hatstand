@@ -111,7 +111,7 @@ describe('a download that finds its folder taken', () => {
 
     const warning = await screen.findByRole('alert');
     expect(await within(warning).findByText('/code/api holds another repository, from git@github.com:someone-else/api.git.')).toBeTruthy();
-    expect(within(warning).getByText('Only on this computer: 2 files have changes that are not committed, and 1 commit is on no remote.')).toBeTruthy();
+    expect(within(warning).getByText('Only on the computer of Hatstand: 2 files have changes that are not committed, and 1 commit is on no remote.')).toBeTruthy();
     expect(invoke).toHaveBeenCalledWith('inspectBlockedFolder', 'acme', '~/projects/acme', 'api');
 
     const confirm = within(warning).getByRole('button', { name: 'Move to trash and download again' }) as HTMLButtonElement;
@@ -158,7 +158,7 @@ describe('a download that finds its folder taken', () => {
     answer({ inspectBlockedFolder: { target: '/code/api', blocker: 'not-a-repository', entries: 3, uncommitted: 0, unpushed: 0 } });
     await userEvent.click(await screen.findByRole('button', { name: 'Replace folder' }));
     expect(await screen.findByText('/code/api is not a git repository. It holds 3 files and folders.')).toBeTruthy();
-    expect(screen.queryByText(/Only on this computer/)).toBeNull();
+    expect(screen.queryByText(/Only on the computer of Hatstand/)).toBeNull();
   });
 
   it('works the same for a download from a link', async () => {
@@ -170,7 +170,7 @@ describe('a download that finds its folder taken', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Replace folder' }));
 
     const warning = await screen.findByRole('alert');
-    expect(await within(warning).findByText('Hatstand found no changes that are only on this computer.')).toBeTruthy();
+    expect(await within(warning).findByText('Hatstand found no changes that are only on the computer of Hatstand.')).toBeTruthy();
     await userEvent.type(within(warning).getByLabelText('Type api to confirm'), 'api');
     await userEvent.click(within(warning).getByRole('button', { name: 'Move to trash and download again' }));
 

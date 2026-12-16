@@ -11,11 +11,13 @@ import { plural } from '../lib/text';
 import { DocumentPreview } from './DocumentPreview';
 import { FileTree } from './FileTree';
 import { areaFolder } from '@hatstand/contract/areas';
+import { useCan } from '../lib/platform/platform';
 
 type DocumentsPageProps = {
   snapshot: Snapshot;
   company: Company;
   initialPath?: string;
+  onShowFile?: (path: string) => void;
   onOpenClient: (companyId: string) => void;
   onOpenTask: (taskId: string) => Promise<void>;
 };
@@ -28,9 +30,9 @@ const SECTIONS: { scope: ClientFileScope; title: string; hint: string }[] = [
   { scope: 'areas', title: 'Areas', hint: 'Private to you. Instructions, notes and tips of each area.' },
 ];
 
-const PRIVATE_PLANNING_HINT = 'Private to you, on this computer. Commit protection keeps it out of every repository.';
+const PRIVATE_PLANNING_HINT = 'Private to you, on the computer of Hatstand. Commit protection keeps it out of every repository.';
 
-export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, onOpenTask }: DocumentsPageProps) {
+export function DocumentsPage({ snapshot, company, initialPath, onShowFile, onOpenClient, onOpenTask }: DocumentsPageProps) {
   const planning = company.planning;
   const [scope, setScope] = useState<ClientFileScope>(planning ? 'planning' : 'knowledge');
   const [selected, setSelected] = useState<ClientFile | null>(null);
@@ -42,6 +44,7 @@ export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, on
   const [opened, setOpened] = useState<string | null>(null);
   const { error, busy, run } = useAction();
   const editorName = useEditorName();
+  const canOpen = useCan('open-on-server');
   const version = `${snapshot.tasks.length}:${created}`;
   const { files, freshness, error: filesError } = useClientDocuments(company.id, version);
   const planningPath = planning?.path;
@@ -63,6 +66,11 @@ export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, on
     if (planningPath) void run(async () => setStatus((await api.planningStatus(company.id)) ?? null));
   }, [company.id, planningPath, run, version, freshness]);
 
+  const show = (file: ClientFile) => {
+    setSelected(file);
+    onShowFile?.(file.path);
+  };
+
   const create = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
@@ -70,7 +78,7 @@ export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, on
       setWanted(path);
       setName('');
       setCreated((count) => count + 1);
-      setOpened(await api.openClientFileInEditor(company.id, path));
+      if (canOpen) setOpened(await api.openClientFileInEditor(company.id, path));
     });
   };
 
@@ -82,17 +90,19 @@ export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, on
     <main className="page documents-page">
       <header className="today-head">
         <h2>Documents</h2>
-        <button
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              setOpened(await api.openClientInEditor(company.id));
-            })
-          }
-        >
-          <FolderOpen size={15} />
-          {editorName ? `Open everything in ${editorName}` : 'Open everything in your editor'}
-        </button>
+        {canOpen && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                setOpened(await api.openClientInEditor(company.id));
+              })
+            }
+          >
+            <FolderOpen size={15} />
+            {editorName ? `Open everything in ${editorName}` : 'Open everything in your editor'}
+          </button>
+        )}
       </header>
       <p className="hint">{opened ? `Opened in ${opened}. What you change there shows here when you come back.` : 'Look at files here. To edit them, open them in your editor, with the repositories, planning, knowledge, LLM config and guides in one window.'}</p>
 
@@ -102,14 +112,16 @@ export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, on
             Planning repository{status?.branch ? ` on ${status.branch}` : ''}
             {committedText ? `: ${committedText}` : ''}
           </span>
-          <button className="quiet" onClick={() => void run(() => api.openInEditor(company.id, planning.path))}>
-            <ExternalLink size={14} />
-            Open in editor
-          </button>
+          {canOpen && (
+            <button className="quiet" onClick={() => void run(() => api.openInEditor(company.id, planning.path))}>
+              <ExternalLink size={14} />
+              Open in editor
+            </button>
+          )}
         </p>
       ) : (
         <p className="panel-blocked">
-          <span>Planning stays private on this computer, with no git. Choose or create a repository to keep specs and decisions in git.</span>
+          <span>Planning stays private on the computer of Hatstand, with no git. Choose or create a repository to keep specs and decisions in git.</span>
           <button className="quiet" onClick={() => onOpenClient(company.id)}>
             Set up client
           </button>
@@ -160,7 +172,7 @@ export function DocumentsPage({ snapshot, company, initialPath, onOpenClient, on
 
       <div className="doc-explorer">
         <aside className="doc-explorer-tree">
-          {shown.length === 0 ? <p className="hint">No files here yet.</p> : <FileTree nodes={buildFileTree(shown, scope === 'areas' ? areaName : undefined)} selectedPath={selected?.path ?? null} changedPaths={changed} onSelect={setSelected} />}
+          {shown.length === 0 ? <p className="hint">No files here yet.</p> : <FileTree nodes={buildFileTree(shown, scope === 'areas' ? areaName : undefined)} selectedPath={selected?.path ?? null} changedPaths={changed} onSelect={show} />}
         </aside>
         {selected ? (
           <DocumentPreview key={selected.path} companyId={company.id} file={selected} freshness={freshness} editorName={editorName} onOpenTask={onOpenTask} />
