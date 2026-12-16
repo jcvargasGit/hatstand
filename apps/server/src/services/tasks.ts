@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { HatstandApi } from '@hatstand/contract/api';
 import { parseIssueReference } from '@hatstand/contract/issue-reference';
-import type { Task, TaskPatch } from '@hatstand/contract/schemas';
+import { taskPatchSchema, type Task, type TaskPatch } from '@hatstand/contract/schemas';
 import { cascadedSubtasks, liveSubtaskRefusal, type EpicAction } from '@hatstand/contract/subtasks';
 import type { DescriptionSuggester } from '../core/description-suggestion';
 import type { SessionManager } from '../core/sessions';
@@ -50,7 +50,8 @@ export function createTaskService({ store, paths, secrets, emit, fetch }: Servic
   };
 
   /** Closing or archiving an epic does the same to its subtasks. */
-  const updateWithSubtasks = (taskId: string, patch: TaskPatch): Task => {
+  const updateWithSubtasks = (taskId: string, input: TaskPatch): Task => {
+    const patch = taskPatchSchema.parse(input);
     const before = store.findTask(taskId);
     const closes = patch.status === 'done' && before.status !== 'done';
     const archives = patch.archivedAt !== undefined && before.archivedAt === undefined;

@@ -68,3 +68,32 @@ Devices. The first command gives a link for a new one, and the second lists them
 pnpm -s server:pair
 pnpm -s server:devices
 ```
+
+## Phase 3: data
+
+Create a client and a task, and read them. Stop the server, start it again, and they are still there:
+
+```bash
+call() { curl -s "http://127.0.0.1:4317/api/v1/$1" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$2"; }
+call createCompany '{"name":"Acme","color":"#3b82f6"}'
+```
+
+```json expect
+{ "ok": true, "result": { "id": "acme" } }
+```
+
+```bash
+call createTask '{"input":{"companyId":"acme","title":"Pay the invoices"}}'
+```
+
+```json expect
+{ "ok": true, "result": { "title": "Pay the invoices", "companyId": "acme" } }
+```
+
+```bash
+call getSnapshot '{}'
+```
+
+```json expect
+{ "ok": true, "result": { "companies": [{ "id": "acme" }] } }
+```

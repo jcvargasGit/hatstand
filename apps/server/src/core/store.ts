@@ -226,7 +226,9 @@ export class Store {
   }
 
   setDefaultAccount(accountId: string): void {
-    if (this.readAccounts().accounts.find((item) => item.id === accountId)?.companyId) {
+    const account = this.readAccounts().accounts.find((item) => item.id === accountId);
+    if (!account) throw new Error('This account no longer exists.');
+    if (account.companyId) {
       throw new Error('An account for one client cannot be the default for every client.');
     }
     this.writeAccounts({ ...this.readAccounts(), defaultAccountId: accountId });

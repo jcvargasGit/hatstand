@@ -386,19 +386,22 @@ export const taskSetupSchema = z.object({
   isolated: z.boolean().optional(),
 });
 
+/** JSON cannot say "undefined", so null is how a screen clears a field. It is never written to disk. */
+const clearable = <Schema extends z.ZodType>(schema: Schema) => schema.nullable().transform((value) => value ?? undefined);
+
 export const taskPatchSchema = z
   .object({
     title: z.string().trim().min(1),
     customTitle: z.boolean(),
     description: z.string(),
     status: taskStatusSchema,
-    type: taskTypeSchema,
+    type: clearable(taskTypeSchema),
     subdomainId: z.string(),
     /** An empty value removes the epic. */
     parentId: z.string(),
     projectIds: z.array(z.string()),
     accountId: z.string(),
-    archivedAt: z.string(),
+    archivedAt: clearable(z.string()),
     guide: taskGuideSchema,
     isolated: z.boolean(),
     checklist: z.array(checklistItemSchema),
@@ -406,7 +409,7 @@ export const taskPatchSchema = z
     flag: taskFlagSchema,
     draft: taskDraftSchema,
     rank: z.number(),
-    boardLane: boardLaneSchema,
+    boardLane: clearable(boardLaneSchema),
   })
   .partial();
 
@@ -502,7 +505,7 @@ export type TaskType = z.infer<typeof taskTypeSchema>;
 export type WorkPeriod = z.infer<typeof workPeriodSchema>;
 export type TaskSource = z.infer<typeof taskSourceSchema>;
 export type NewTask = z.infer<typeof newTaskSchema>;
-export type TaskPatch = z.infer<typeof taskPatchSchema>;
+export type TaskPatch = z.input<typeof taskPatchSchema>;
 export type TaskSetup = z.input<typeof taskSetupSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type SessionState = z.infer<typeof sessionStateSchema>;

@@ -64,7 +64,13 @@ export const isTaskFile = (name: string): boolean => name.endsWith('.json') && n
 export type DataPaths = ReturnType<typeof dataPaths>;
 
 export function dataPaths(home: string) {
-  const company = (companyId: string) => join(home, 'companies', companyId);
+  // The last barrier. Ids are checked before they arrive here, and one that still leaves its folder reaches no file.
+  const child = (folder: string, name: string) => {
+    const path = join(folder, name);
+    if (dirname(path) !== folder) throw new Error('This id would leave the folder of Hatstand.');
+    return path;
+  };
+  const company = (companyId: string) => child(join(home, 'companies'), companyId);
   return {
     home,
     accountsFile: join(home, 'accounts.yaml'),
@@ -90,14 +96,14 @@ export function dataPaths(home: string) {
     tasksDir: (companyId: string) => join(company(companyId), 'tasks'),
     taskCounterFile: (companyId: string) => join(company(companyId), 'task-counter'),
     taskFile: (companyId: string, taskId: string) =>
-      join(company(companyId), 'tasks', `${taskId}.json`),
+      child(join(company(companyId), 'tasks'), `${taskId}.json`),
     notesFile: (companyId: string, taskId: string) =>
-      join(company(companyId), 'tasks', `${taskId}.md`),
+      child(join(company(companyId), 'tasks'), `${taskId}.md`),
     planFile: (companyId: string, taskId: string) =>
-      join(company(companyId), 'tasks', 'plans', `${taskId}.json`),
+      child(join(company(companyId), 'tasks', 'plans'), `${taskId}.json`),
     feedbackFile: (companyId: string, taskId: string) =>
-      join(company(companyId), 'tasks', `${taskId}.feedback.md`),
-    taskWorktreesDir: (companyId: string, taskId: string) => join(home, 'worktrees', companyId, taskId),
+      child(join(company(companyId), 'tasks'), `${taskId}.feedback.md`),
+    taskWorktreesDir: (companyId: string, taskId: string) => child(child(join(home, 'worktrees'), companyId), taskId),
     sessionsDir: join(home, 'sessions'),
     sessionFile: (sessionId: string) => join(home, 'sessions', `${sessionId}.json`),
     runDir: join(home, 'run'),
