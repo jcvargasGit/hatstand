@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronRight, FileText, House, Inbox, Layers, ListChecks, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun } from 'lucide-react';
-import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Snapshot } from '@hatstand/contract/api';
 import type { Company } from '@hatstand/contract/schemas';
 import type { View } from '../App';
+import { useListMotion } from '../hooks/useListMotion';
 import type { SidebarLayout } from '../hooks/useSidebarLayout';
 import { useStayAwake } from '../hooks/useStayAwake';
 import { api } from '../lib/api';
@@ -12,6 +13,7 @@ import { shortcutLabel } from '../lib/shortcuts';
 import type { MenuPoint } from '../lib/task-flag';
 import { clientTree, ideaCount, waitingByClient, waitingCount, type TodayItem } from '../lib/today';
 import { ClientAvatar } from './ClientAvatar';
+import { EpicList } from './EpicList';
 import { ReleaseControl } from './ReleaseControl';
 import { SidebarResizer } from './SidebarResizer';
 import { ClientTreeBranch } from './ClientTreeBranch';
@@ -52,6 +54,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
   const [query, setQuery] = useState('');
   const [showFinished, setShowFinished] = useState<string[]>([]);
   const [closedGuides, setClosedGuides] = useState<string[]>([]);
+  const [openEpics, setOpenEpics] = useState<string[]>([]);
   const [closedWaiting, setClosedWaiting] = useState<string[]>([]);
   const activeId = view.kind === 'today' && !selectedTaskId ? view.companyId : null;
   const todayActive = view.kind === 'today' && view.companyId === null && !selectedTaskId;
@@ -73,7 +76,11 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
   const toggleGuide = (key: string) => setClosedGuides((closed) => toggleIn(closed, key));
   const openClient = (company: Company) => onNavigate({ kind: 'today', companyId: company.id });
   const newTaskWithGuide = (company: Company) => (playbookId: string) => onNavigate({ kind: 'new-task', companyId: company.id, playbookId });
-  const newSubtask = (item: TodayItem) => onNavigate({ kind: 'new-task', companyId: item.company.id, areaId: item.task.subdomainId, parentId: item.task.id });
+  /** The epic is left unfolded, so the new subtask is seen where it lands. */
+  const newSubtask = (item: TodayItem) => {
+    setOpenEpics((open) => [...new Set([...open, item.task.id])]);
+    onNavigate({ kind: 'new-task', companyId: item.company.id, areaId: item.task.subdomainId, parentId: item.task.id });
+  };
   const awake = useStayAwake().status?.active;
   const [dragging, setDragging] = useState<string | null>(null);
   const clientIds = snapshot.companies.map((company) => company.id);
@@ -85,6 +92,11 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
     const target = clientIds[clientIds.indexOf(id) + offset];
     if (target) void api.setClientOrder(moveClient(clientIds, id, target));
   };
+
+  const clientLists = useRef<HTMLDivElement>(null);
+  /** What the person folds or filters changes at once. Only a change of the tasks is shown moving. */
+  const foldedByHand = JSON.stringify([query, showFinished, closedGuides, openEpics, layout.closedClients, layout.closedEpics]);
+  useListMotion(clientLists, foldedByHand, !layout.collapsed);
 
   if (layout.collapsed) {
     return (
@@ -199,7 +211,8 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
         )}
 
         <h2 className="nav-heading">Clients</h2>
-        {clientTree(snapshot, query).map(({ company, active, finished }) => {
+        <div ref={clientLists} className="sidebar-clients">
+        {clientTree(snapshot, query).map(({ company, active, finished, epics, closedEpics }) => {
           const isOpen = searching || !layout.closedClients.includes(company.id);
           const count = waitingCount(snapshot, company.id);
           const finishedOpen = searching || showFinished.includes(company.id);
@@ -265,6 +278,25 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
                     current={(view.kind === 'hub' || view.kind === 'area') && view.companyId === company.id}
                     onSelect={() => onNavigate({ kind: 'hub', companyId: company.id })}
                   />
+                </>
+              )}
+              {(!searching || epics.length + closedEpics.length > 0) && (
+                <EpicList
+                  client={company.name}
+                  epics={epics}
+                  closedEpics={closedEpics}
+                  open={!layout.closedEpics.includes(company.id)}
+                  forceOpen={searching}
+                  unfolded={openEpics}
+                  selectedTaskId={selectedTaskId}
+                  onToggle={() => layout.toggleEpics(company.id)}
+                  onToggleEpic={(epicId) => setOpenEpics((open) => toggleIn(open, epicId))}
+                  onSelect={onSelectTask}
+                  onMenu={openFlagMenu}
+                  onAddSubtask={newSubtask}
+                />
+              )}
+              {!searching && (
                   <div className="tree-menu-line">
                     <TreeMenuRow
                       icon={<ListChecks size={14} />}
@@ -283,10 +315,9 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
                       <Plus size={14} />
                     </button>
                   </div>
-                </>
               )}
               <div className={searching ? undefined : 'tree-task-list'}>
-              <TaskTree label={`${company.name} open tasks`} items={active} selectedTaskId={selectedTaskId} closed={closedGuides} forceOpen={searching} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} onAddTask={newTaskWithGuide(company)} onAddSubtask={newSubtask} />
+              <TaskTree label={`${company.name} open tasks`} items={active} guideOrder="first-task" selectedTaskId={selectedTaskId} closed={closedGuides} forceOpen={searching} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} onAddTask={newTaskWithGuide(company)} onAddSubtask={newSubtask} />
               {finished.length > 0 && (
                 <>
                   <button
@@ -298,7 +329,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
                     Done and archived ({finished.length})
                   </button>
                   {finishedOpen && (
-                    <TaskTree label={`${company.name} done and archived`} items={finished} selectedTaskId={selectedTaskId} closed={closedGuides} forceOpen={searching} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} />
+                    <TaskTree label={`${company.name} done and archived`} items={finished} guideOrder="first-task" selectedTaskId={selectedTaskId} closed={closedGuides} forceOpen={searching} onToggle={toggleGuide} onSelect={onSelectTask} onMenu={openFlagMenu} />
                   )}
                 </>
               )}
@@ -306,6 +337,7 @@ export function Sidebar({ snapshot, view, selectedTaskId, layout, onNavigate, on
             </ClientTreeBranch>
           );
         })}
+        </div>
         <button className="nav-row nav-add" aria-current={view.kind === 'new-client' ? 'page' : undefined} onClick={() => onNavigate({ kind: 'new-client' })}>
           <Plus size={16} />
           <span className="nav-name">Add client</span>

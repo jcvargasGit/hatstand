@@ -50,6 +50,16 @@ describe('the guides in the sidebar tree', () => {
     expect(screen.getByRole('button', { name: 'New task with Write an RFC, in Acme open tasks' })).toBeTruthy();
   });
 
+  it('orders the guides by name, or by their first task when asked', () => {
+    const names = () => [...document.querySelectorAll('.task-tree-guide-name span:first-of-type')].map((name) => name.textContent);
+    const mixed = [item('a'), item('b', 'rfc', 'Write an RFC'), item('c', 'bug', 'Fix a bug')];
+    renderTree({ items: mixed });
+    expect(names()).toEqual(['Fix a bug', 'Write an RFC', 'Not classified']);
+    cleanup();
+    renderTree({ items: mixed, guideOrder: 'first-task' });
+    expect(names()).toEqual(['Not classified', 'Write an RFC', 'Fix a bug']);
+  });
+
   it('has no button where tasks cannot be added', () => {
     renderTree({ onAddTask: undefined });
     expect(screen.queryByRole('button', { name: /New task/ })).toBeNull();
@@ -121,7 +131,7 @@ describe('an epic and its subtasks in the sidebar tree', () => {
     renderTree({ items: [family[1] as TodayItem] });
     const ownGuide = within(screen.getByRole('group', { name: 'Write an RFC in Acme open tasks' }));
     expect(ownGuide.getByText('Task sub-2')).toBeTruthy();
-    expect(ownGuide.getByText(/subtask of acme#1/)).toBeTruthy();
+    expect(ownGuide.getByTitle('Subtask of acme#1 Task epic-1').textContent).toBe('subtask of #1');
     expect(screen.queryByRole('group', { name: /^Subtasks of/ })).toBeNull();
   });
 });

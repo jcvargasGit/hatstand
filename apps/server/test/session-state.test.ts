@@ -102,6 +102,20 @@ describe('what the agent reports', () => {
   });
 });
 
+describe('when the person last used a session', () => {
+  it('is saved when they send something, and the page is told', () => {
+    states.markUsed(session.id);
+    expect(Date.parse(saved().lastUsedAt ?? '')).toBeGreaterThan(0);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('stays the same for what the agent does, and when the session ends', () => {
+    home.store.saveSession({ ...session, lastUsedAt: '2026-01-01' });
+    for (const state of ['idle', 'working', 'needs-input', 'background', 'stopped'] as const) states.set(session.id, state);
+    expect(saved()).toMatchObject({ state: 'stopped', lastUsedAt: '2026-01-01' });
+  });
+});
+
 describe('a turn that is still going', () => {
   const transcriptOf = (...entries: unknown[]) => {
     const file = join(home.root, 'transcript.jsonl');

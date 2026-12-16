@@ -317,6 +317,61 @@ describe('text in the terminal', () => {
   });
 });
 
+describe('when the person last used a session', () => {
+  const LATER = new Date('2030-01-01T00:00:00.000Z');
+  const usedSince = async (act: (session: Awaited<ReturnType<typeof startTask>>) => void, prepare: (session: Awaited<ReturnType<typeof startTask>>) => void = () => {}) => {
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    const session = await startTask();
+    prepare(session);
+    vi.setSystemTime(LATER);
+    act(session);
+    return (session.saved()?.lastUsedAt ?? '') >= LATER.toISOString();
+  };
+
+  it('is when it starts, and again when it resumes', async () => {
+    const { sessionId, saved } = await startTask();
+    expect(saved()?.lastUsedAt).toBe(saved()?.startedAt);
+    lastSpawn.exit();
+    vi.setSystemTime(LATER);
+    await sessions.resume(sessionId);
+    expect(saved()?.lastUsedAt).toBe(LATER.toISOString());
+  });
+
+  it('is when a message is sent, typed or with the button, and not while it is written', async () => {
+    expect(await usedSince(({ sessionId }) => sessions.write(sessionId, 'hello'))).toBe(false);
+    expect(await usedSince(({ sessionId }) => sessions.write(sessionId, '\x1b\r'))).toBe(false);
+    expect(await usedSince(({ sessionId }) => sessions.write(sessionId, 'hello\r'))).toBe(true);
+    expect(await usedSince(({ sessionId }) => sessions.sendDraft(sessionId), ({ sessionId }) => sessions.write(sessionId, 'x'))).toBe(true);
+  });
+
+  it('is when a question is answered', async () => {
+    expect(await usedSince(({ sessionId }) => sessions.write(sessionId, '1'), ({ setAgent }) => setAgent('needs-input'))).toBe(true);
+  });
+
+  it('is not when the agent works and finishes, nor when a guide continues by itself', async () => {
+    expect(
+      await usedSince(({ setAgent }) => {
+        setAgent('working');
+        setAgent('idle');
+      }),
+    ).toBe(false);
+    written.length = 0;
+    const continued = await usedSince(
+      ({ sessionId, setAgent }) => {
+        writeFileSync(paths.stepFile(sessionId), '1\n');
+        setAgent('idle');
+        vi.advanceTimersByTime(1000);
+      },
+      ({ taskId, setAgent }) => {
+        sessions.setGuideAutoContinue(taskId, true);
+        setAgent('working');
+      },
+    );
+    expect(written.at(-1)).toBe('\r');
+    expect(continued).toBe(false);
+  });
+});
+
 describe('sending the text', () => {
   it('presses only Enter, and empties the box', async () => {
     const { sessionId, saved } = await startTask();

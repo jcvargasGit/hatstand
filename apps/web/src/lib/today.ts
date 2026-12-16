@@ -78,6 +78,9 @@ export function sharedSubdomain(company: Company, projectIds: string[]): string 
 
 export const newestFirst = (a: TodayItem, b: TodayItem) => b.task.createdAt.localeCompare(a.task.createdAt) || b.task.id.localeCompare(a.task.id);
 
+/** When the person last worked on a task: its session, or its creation when it never had one. */
+const usedAt = ({ task, session }: TodayItem): string => session?.lastUsedAt ?? session?.updatedAt ?? task.createdAt;
+
 export function todayItems(snapshot: Snapshot, companyId: string | null): TodayItem[] {
   const itemOf = itemMaker(snapshot);
   return snapshot.tasks.flatMap((task): TodayItem[] => {
@@ -119,9 +122,15 @@ export function ideaCount(snapshot: Snapshot, companyId: string | null): number 
   return snapshot.tasks.filter((task) => isIdea(task) && !task.archivedAt && (companyId === null || task.companyId === companyId)).length;
 }
 
-export type ClientBranch = { company: Company; active: TodayItem[]; finished: TodayItem[] };
+export type EpicBranch = { item: TodayItem; subtasks: TodayItem[] };
 
-/** The tasks of each client, open and closed. With a filter, a subtask that matches comes with its epic. */
+/** The epics of a client apart from its other tasks. A subtask is in both: under its epic, and among the tasks. */
+export type ClientBranch = { company: Company; active: TodayItem[]; finished: TodayItem[]; epics: EpicBranch[]; closedEpics: EpicBranch[] };
+
+/**
+ * The epics and the tasks of each client, open and closed. What is open goes by last use, and an epic counts the use of its subtasks.
+ * With a filter, a subtask that matches comes with its epic, and an epic that matches comes with all its subtasks.
+ */
 export function clientTree(snapshot: Snapshot, query = ''): ClientBranch[] {
   const term = query.trim().toLowerCase();
   const matches = (task: Task, company: Company) =>
@@ -129,15 +138,33 @@ export function clientTree(snapshot: Snapshot, query = ''): ClientBranch[] {
   const itemOf = itemMaker(snapshot);
   return snapshot.companies.flatMap((company) => {
     const tasks = snapshot.tasks.filter((task) => task.companyId === company.id && !isIdea(task));
-    const matched = new Set(tasks.filter((task) => matches(task, company)));
-    const epicIds = new Set(term ? [...matched].flatMap((task) => (task.parentId ? [task.parentId] : [])) : []);
-    const items = tasks.filter((task) => matched.has(task) || epicIds.has(task.id)).map((task) => itemOf(task, company));
-    if (term && items.length === 0) return [];
+    const all = tasks.map((task) => itemOf(task, company));
+    const itemsById = new Map(all.map((item) => [item.task.id, item]));
+    const subtasksOf = (epic: TodayItem) => (epic.subtasks ?? []).flatMap((task) => itemsById.get(task.id) ?? []);
+    const lastUse = new Map(all.map((item) => [item.task.id, [item, ...subtasksOf(item)].map(usedAt).reduce((a, b) => (a > b ? a : b))]));
+    const lastUsedFirst = (a: TodayItem, b: TodayItem) => (lastUse.get(b.task.id) ?? '').localeCompare(lastUse.get(a.task.id) ?? '') || newestFirst(a, b);
+    const lastClosedFirst = (a: TodayItem, b: TodayItem) => closedAt(b.task).localeCompare(closedAt(a.task));
+    const isMatch = (item: TodayItem) => matches(item.task, company);
+
+    const isEpic = (item: TodayItem) => subtasksOf(item).length > 0;
+    const items = all.filter((item) => !isEpic(item) && isMatch(item));
+    const epicBranch = (item: TodayItem): EpicBranch[] => {
+      const subtasks = subtasksOf(item).sort(lastUsedFirst);
+      const shown = isMatch(item) ? subtasks : subtasks.filter(isMatch);
+      return shown.length > 0 ? [{ item, subtasks: shown }] : [];
+    };
+    const epics = all.filter(isEpic);
+    const branches = (list: TodayItem[]) => list.flatMap(epicBranch);
+    const openEpics = branches(epics.filter((item) => !isFinished(item.task)).sort(lastUsedFirst));
+    const closedEpics = branches(epics.filter((item) => isFinished(item.task)).sort(lastClosedFirst));
+    if (term && items.length + openEpics.length + closedEpics.length === 0) return [];
     return [
       {
         company,
-        active: items.filter((item) => !isFinished(item.task)).sort(newestFirst),
-        finished: items.filter((item) => isFinished(item.task)).sort((a, b) => closedAt(b.task).localeCompare(closedAt(a.task))),
+        active: items.filter((item) => !isFinished(item.task)).sort(lastUsedFirst),
+        finished: items.filter((item) => isFinished(item.task)).sort(lastClosedFirst),
+        epics: openEpics,
+        closedEpics,
       },
     ];
   });
@@ -185,8 +212,11 @@ export const NOT_CLASSIFIED = 'Not classified';
 /** `playbookId` is empty for the tasks that follow no guide. */
 export type GuideGroup = { key: string; name: string; playbookId: string; items: TodayItem[] };
 
-/** Tasks grouped by the guide they follow, guides in alphabetical order, and tasks without a guide last, under "Not classified". Each group keeps the order it is given. */
-export function groupByGuide(items: TodayItem[]): GuideGroup[] {
+/** `name`: in alphabetical order, with "Not classified" last. `first-task`: in the order of the first task of each one. */
+export type GuideOrder = 'name' | 'first-task';
+
+/** Tasks grouped by the guide they follow, and tasks without a guide under "Not classified". Each group keeps the order it is given. */
+export function groupByGuide(items: TodayItem[], order: GuideOrder = 'name'): GuideGroup[] {
   const groups = new Map<string, GuideGroup>();
   for (const item of items) {
     const name = item.task.guide?.name ?? NOT_CLASSIFIED;
@@ -195,6 +225,7 @@ export function groupByGuide(items: TodayItem[]): GuideGroup[] {
     group.items.push(item);
     groups.set(key, group);
   }
+  if (order === 'first-task') return [...groups.values()];
   return [...groups.values()].sort((a, b) => Number(a.key === 'none') - Number(b.key === 'none') || a.name.localeCompare(b.name));
 }
 

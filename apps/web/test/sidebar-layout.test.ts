@@ -26,6 +26,20 @@ describe('hiding the Needs you list', () => {
   });
 });
 
+describe('folding the epics of a client', () => {
+  it('starts unfolded, also with what older versions saved, and remembers the choice', () => {
+    localStorage.setItem('hatstand.sidebar', JSON.stringify({ collapsed: false, closedClients: ['acme'] }));
+    const first = renderHook(() => useSidebarLayout());
+    expect(first.result.current.closedEpics).toEqual([]);
+    act(() => first.result.current.toggleEpics('acme'));
+    first.unmount();
+    const second = renderHook(() => useSidebarLayout());
+    expect(second.result.current.closedEpics).toEqual(['acme']);
+    act(() => second.result.current.toggleEpics('acme'));
+    expect(second.result.current.closedEpics).toEqual([]);
+  });
+});
+
 describe('the width of the sidebar', () => {
   it('starts at the usual width, also with what older versions saved', () => {
     localStorage.setItem('hatstand.sidebar', JSON.stringify({ collapsed: false, closedClients: ['acme'] }));

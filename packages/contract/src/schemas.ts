@@ -429,6 +429,8 @@ export const sessionSchema = z.object({
   stepDone: z.number().int().positive().optional(),
   startedAt: z.string(),
   updatedAt: z.string(),
+  /** When the person last started, resumed, wrote to or answered this session. What the agent does on its own never changes it. Missing in older sessions. */
+  lastUsedAt: z.string().optional(),
 });
 
 export const subagentRunSchema = z.object({

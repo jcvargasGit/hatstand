@@ -471,10 +471,12 @@ describe('Sidebar', () => {
   const layout = (overrides: Partial<SidebarLayout> = {}): SidebarLayout => ({
     collapsed: false,
     closedClients: [],
+    closedEpics: [],
     needsYouHidden: false,
     width: 276,
     toggleCollapsed: vi.fn(),
     toggleClient: vi.fn(),
+    toggleEpics: vi.fn(),
     openClient: vi.fn(),
     toggleNeedsYou: vi.fn(),
     setWidth: vi.fn(),
@@ -530,7 +532,7 @@ describe('Sidebar', () => {
       renderSidebar([task({ id: 'a', title: 'Check the PR', guide: guide('pr-review', 'Review a pull request') })]);
       const tag = screen.getByText('PR review');
       expect(tag.getAttribute('title')).toBe('Review a pull request');
-      expect(tag.closest('small')?.textContent).toBe('PR review, step 2 of 2');
+      expect(within(tag.closest('small') as HTMLElement).getByText('step 2 of 2')).toBeTruthy();
       expect(screen.getByRole('button', { name: /^Review a pull request/ }).getAttribute('aria-expanded')).toBe('true');
     });
 
@@ -569,9 +571,95 @@ describe('Sidebar', () => {
     expect(onNavigate).toHaveBeenCalledWith({ kind: 'new-task', companyId: 'acme' });
   });
 
-  it('shows the number of each task', () => {
+  it('shows the title of a task first, and its number on the second line', () => {
     renderSidebar([task({ title: 'Fix login', number: 12 })]);
-    expect(screen.getByRole('button', { name: /#12\s*Fix login/ })).toBeTruthy();
+    const row = screen.getByRole('button', { name: /Fix login\s*acme#12/ });
+    expect(row.querySelector('.tree-task-title')?.textContent).toBe('Fix login');
+    expect(row.querySelector('small')?.textContent).toContain('acme#12');
+  });
+
+  describe('the epics of a client', () => {
+    const epic = task({ id: 'epic', number: 1, title: 'Better backlog' });
+    const open = task({ id: 'open', number: 2, title: 'Search box', parentId: 'epic' });
+    const done = task({ id: 'done', number: 3, title: 'Links', parentId: 'epic', status: 'done' });
+    const family = [epic, open, done];
+    const epics = () => within(screen.getByRole('group', { name: 'Acme epics' }));
+    const unfold = () => userEvent.click(epics().getByRole('button', { name: 'Show the subtasks of acme#1' }));
+
+    it('lists an epic there and not among the tasks, where its subtask names it', () => {
+      renderSidebar(family);
+      expect(epics().getByRole('button', { name: /Better backlog/ })).toBeTruthy();
+      expect(epics().getByText('1/2')).toBeTruthy();
+      const tasks = within(screen.getByRole('group', { name: 'Acme open tasks' }));
+      expect(tasks.queryByRole('button', { name: /^(?!New subtask).*Better backlog/ })).toBeNull();
+      expect(tasks.getByRole('button', { name: /Search box/ })).toBeTruthy();
+      expect(tasks.getByTitle('Subtask of acme#1 Better backlog')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Tasks of Acme' }).textContent).toBe('Tasks1');
+    });
+
+    it('starts with each epic folded, unfolds all its subtasks, and opens the one chosen', async () => {
+      const { onSelectTask } = renderSidebar(family);
+      expect(epics().queryByRole('button', { name: /Search box/ })).toBeNull();
+      await unfold();
+      const subtasks = within(epics().getByRole('group', { name: 'Subtasks of Better backlog' }));
+      expect(subtasks.getByRole('button', { name: /Search box/ })).toBeTruthy();
+      await userEvent.click(subtasks.getByRole('button', { name: /Links/ }));
+      expect(onSelectTask).toHaveBeenCalledWith(expect.objectContaining({ task: expect.objectContaining({ id: 'done' }) }));
+      await userEvent.click(epics().getByRole('button', { name: /Better backlog/ }));
+      expect(onSelectTask).toHaveBeenLastCalledWith(expect.objectContaining({ task: expect.objectContaining({ id: 'epic' }) }));
+    });
+
+    it('starts a subtask from an epic, and leaves that epic unfolded', async () => {
+      const { onNavigate } = renderSidebar(family);
+      await userEvent.click(epics().getByRole('button', { name: 'New subtask of acme#1, in Acme epics' }));
+      expect(onNavigate).toHaveBeenCalledWith(expect.objectContaining({ kind: 'new-task', companyId: 'acme', parentId: 'epic' }));
+      expect(epics().getByRole('group', { name: 'Subtasks of Better backlog' })).toBeTruthy();
+    });
+
+    it('follows the tasks without a reload: a new subtask appears, and an epic with none left is a task again', async () => {
+      const sidebar = (tasks: Task[]) => (
+        <Sidebar snapshot={snapshot(tasks)} view={{ kind: 'today', companyId: null }} selectedTaskId={null} layout={layout()} onNavigate={vi.fn()} onSelectTask={vi.fn()} onOpenSearch={vi.fn()} onChanged={onChanged} />
+      );
+      const { rerender } = render(sidebar([epic, open]));
+      await unfold();
+      rerender(sidebar(family));
+      expect(epics().getByRole('button', { name: /Links/ })).toBeTruthy();
+      rerender(sidebar([epic, { ...open, parentId: undefined }]));
+      expect(screen.queryByRole('group', { name: 'Acme epics' })).toBeNull();
+      expect(within(screen.getByRole('group', { name: 'Acme open tasks' })).getByRole('button', { name: /Better backlog/ })).toBeTruthy();
+    });
+
+    it('keeps closed epics in their own folded list, with no button to add a subtask', async () => {
+      renderSidebar([{ ...epic, status: 'done' }, done]);
+      expect(screen.queryByRole('button', { name: /Better backlog/ })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Closed epics (1)' }));
+      const closed = within(screen.getByRole('group', { name: 'Acme closed epics' }));
+      expect(closed.getByRole('button', { name: /Better backlog/ })).toBeTruthy();
+      expect(closed.queryByRole('button', { name: /New subtask/ })).toBeNull();
+    });
+
+    it('says how to make an epic when the client has none', () => {
+      renderSidebar([task()]);
+      expect(screen.getByRole('button', { name: 'Epics of Acme' }).getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByText(/No epics yet/)).toBeTruthy();
+    });
+
+    it('folds the whole space', async () => {
+      const value = layout({ closedEpics: ['acme'] });
+      renderSidebar(family, value);
+      expect(screen.queryByRole('group', { name: 'Acme epics' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Epics of Acme' }));
+      expect(value.toggleEpics).toHaveBeenCalledExactlyOnceWith('acme');
+    });
+
+    it('finds an epic with the filter, even when the space is folded, and hides the space when no epic matches', async () => {
+      renderSidebar([...family, task({ id: 'x', title: 'Gallery' })], layout({ closedEpics: ['acme'] }));
+      await userEvent.type(screen.getByLabelText('Filter tasks'), 'better');
+      expect(epics().getByRole('button', { name: /Better backlog/ })).toBeTruthy();
+      await userEvent.clear(screen.getByLabelText('Filter tasks'));
+      await userEvent.type(screen.getByLabelText('Filter tasks'), 'gallery');
+      expect(screen.queryByRole('button', { name: 'Epics of Acme' })).toBeNull();
+    });
   });
 
   it('finds tasks by search, even inside a closed client', async () => {

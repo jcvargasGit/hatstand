@@ -18,7 +18,7 @@ Notable changes to Hatstand are recorded here. The format follows [Keep a Change
 - A **+** beside each guide in the sidebar opens New task with that guide chosen.
 - **Create a single task**, in the backlog, keeps everything you wrote as one item and shows how it will look first. It replaces **Keep as one task**.
 - The note beside the terminal has the formatting toolbar and the **Markdown** button of the other Markdown fields.
-- **Epics with subtasks**: a **+** on the row of a task in the sidebar creates a subtask of it, and **Epic**, in Task settings, sets, changes or removes the epic of a task. Subtasks show under their epic, which says how many are closed, such as 1/3, and can be folded. An epic is ready to close only when every subtask is closed, and deleting, closing or archiving an epic does the same to its subtasks, after a warning.
+- **Epics with subtasks**: a **+** on the row of a task in the sidebar creates a subtask of it, and **Epic**, in Task settings, sets, changes or removes the epic of a task. **Epics**, in each client of the sidebar, lists every epic with all its subtasks, open and closed, and says how many are closed, such as 1/3. In **Tasks**, a subtask names its epic. An epic is ready to close only when every subtask is closed, and deleting, closing or archiving an epic does the same to its subtasks, after a warning.
 
 ### Changed
 
@@ -26,6 +26,8 @@ Notable changes to Hatstand are recorded here. The format follows [Keep a Change
 - New task opens in the side panel, with the title and description on the left, the settings on the right and the buttons at the bottom.
 - **Make it a task**, in the backlog, opens the same form with the item filled in, and saves that same item as a task.
 - The **Details** tab of a task is now **Task settings**, and nothing appears in both Overview and Task settings. The shortcut is the same.
+- The sidebar shows the task you used last first, and its guide first. What an agent does on its own does not move a task.
+- A task in the sidebar shows its title first, with its number on the line below, and its flag and state share one column.
 - The sidebar groups the tasks of each client by guide, also under **Needs you**. Tasks with no guide are under **Not classified**.
 - The guides you use most come first when you choose one.
 - The name of a guide in the sidebar stands out from its tasks, which are indented under it.
