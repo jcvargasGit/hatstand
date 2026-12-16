@@ -1,6 +1,6 @@
 // The commands of the terminal. They talk to the server that is running, as any other device does.
 import { homedir } from 'node:os';
-import { readSettings } from '../config';
+import { readSettings, sandboxHome } from '../config';
 import { devicesCommand, pairCommand, tokenCommand } from './devices';
 import { findServer } from './running';
 
@@ -10,7 +10,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<string>> = {
   devices: async (args) => devicesCommand(runningServer(), args),
 };
 
-const runningServer = () => findServer([readSettings(process.env, homedir()).home]);
+const runningServer = () => findServer([readSettings(process.env, homedir()).home, sandboxHome()]);
 
 async function main([name = '', ...args]: string[]): Promise<void> {
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;

@@ -8,15 +8,16 @@ import { BacklogChat } from './core/backlog-chat';
 import { DescriptionSuggester } from './core/description-suggestion';
 import { assertOutsideGit, dataPaths } from './core/paths';
 import { ReviewMonitor } from './core/review-monitor';
-import { SecretStore, type SecretCipher } from './core/secrets';
+import { cipherVault, SecretStore, type SecretCipher, type SecretVault } from './core/secrets';
 import { SessionManager } from './core/sessions';
-import { probeShellTools } from './core/shell';
+import { probeShellTools, type ShellTools } from './core/shell';
 import { shouldStayAwake, StayAwake, type SleepBlocker } from './core/stay-awake';
 import { Store } from './core/store';
 import { combineHandlers, createServices, type Emit, type ServiceContext } from './services';
 import { createDesktopActions, type DesktopPort } from './services/desktop-actions';
 import { createDeviceService, NO_DEVICES, type DevicePort } from './services/devices';
 import { createRepoProtection } from './services/guard';
+import { createKeyProtectionService, KEYCHAIN_OF_THE_APP, type KeyProtectionPort } from './services/key-protection';
 import type { NewTaskWindows } from './services/new-task-drafts';
 import type { InstalledApp } from './services/release';
 import { prepareWorkspace } from './services/startup';
@@ -34,11 +35,14 @@ export type Notice = { title: string; body: string; taskId?: string };
 
 export type HatstandPorts = {
   home: string;
-  cipher: SecretCipher;
+  /** How the keys are kept: sealed by the keychain through Electron, or by the server. */
+  keys: { cipher: SecretCipher } | { vault: SecretVault; protection: KeyProtectionPort; onOpen(listener: () => void): void };
   emit: Emit;
   notify(notice: Notice): void;
   trash: ServiceContext['trash'];
   fetch: typeof fetch;
+  /** The path and the Node of the shell of the person. Without it, Hatstand asks the shell. */
+  tools?: ShellTools;
   sleepBlocker: SleepBlocker;
   windows: NewTaskWindows;
   desktop: DesktopPort;
@@ -66,11 +70,17 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   assertOutsideGit(ports.home);
   const paths = dataPaths(ports.home);
   const store = new Store(paths);
-  const secrets = new SecretStore(paths, ports.cipher);
-  const tools = await probeShellTools();
+  const secrets = new SecretStore(paths, 'cipher' in ports.keys ? cipherVault(paths, ports.keys.cipher) : ports.keys.vault);
+  const tools = ports.tools ?? (await probeShellTools());
   const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash, safeMode: ports.safeMode ?? false };
   const protection = createRepoProtection(ctx);
   prepareWorkspace(ctx, { protection });
+  if ('vault' in ports.keys) {
+    ports.keys.onOpen(() => {
+      protection.refreshAllFingerprints();
+      emit('state-changed', null);
+    });
+  }
 
   const stayAwake = new StayAwake(ports.sleepBlocker);
   const applyStayAwake = () => stayAwake.apply(shouldStayAwake(store.readPreferences().stayAwake, sessions.liveCount()));
@@ -113,7 +123,7 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   const services = createServices(ctx, { protection, sessions, signIn, checkAgent, reviews, suggester, backlogChat, stayAwake, applyStayAwake, windows, installedApp });
 
   return {
-    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES)),
+    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES), createKeyProtectionService('vault' in ports.keys ? ports.keys.protection : KEYCHAIN_OF_THE_APP)),
     exists: {
       client: (companyId) => existsSync(paths.companyFile(companyId)),
       task: (taskId) => clientOfTask(taskId) !== undefined,

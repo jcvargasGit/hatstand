@@ -30,6 +30,8 @@ export function memorySecrets(initial: Record<string, Record<string, string>> = 
       notes.set(id(companyId, name), note);
     },
     read: (companyId) => ({ ...byClient.get(companyId) }),
+    isOpen: () => true,
+    prepare: async () => {},
     names,
     merge: (companyId, values) => {
       byClient.set(companyId, { ...byClient.get(companyId), ...values });

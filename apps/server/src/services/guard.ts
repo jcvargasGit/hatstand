@@ -15,7 +15,10 @@ export type RepoProtection = {
 };
 
 export function createRepoProtection({ store, paths, secrets, safeMode }: Pick<ServiceContext, 'store' | 'paths' | 'secrets' | 'safeMode'>): RepoProtection {
-  const refresh = (company: Company) => refreshFingerprints(paths, company, secrets.read(company.id));
+  // While the keys are closed the check keeps what it knows. Writing it again without them would let a key through.
+  const refresh = (company: Company) => {
+    if (secrets.isOpen(company.id)) refreshFingerprints(paths, company, secrets.read(company.id));
+  };
   return {
     clearControlRepoHooks: (company) => safeMode ? [] : removeControlRepoHooks(company, store.listCompanies().filter((other) => other.id !== company.id)),
     refreshFingerprints: refresh,

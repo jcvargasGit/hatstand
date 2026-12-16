@@ -115,7 +115,7 @@ async function bootstrap(): Promise<void> {
   app.on('quit', letGoOfFolder);
   const hatstand = await createHatstand({
     home: resolveHome(),
-    cipher: electronCipher,
+    keys: { cipher: electronCipher },
     emit,
     notify,
     trash: (path) => shell.trashItem(path),

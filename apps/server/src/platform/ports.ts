@@ -10,9 +10,8 @@ const needsInterface = (): never => {
   throw new HatstandError('NEEDS_INTERFACE', 'A server has no dialogs. Choose the folder or the file on the page.');
 };
 
-export function serverPorts(): Pick<HatstandPorts, 'cipher' | 'trash' | 'fetch' | 'sleepBlocker' | 'windows' | 'desktop' | 'installedApp'> {
+export function serverPorts(): Pick<HatstandPorts, 'trash' | 'fetch' | 'sleepBlocker' | 'windows' | 'desktop' | 'installedApp'> {
   return {
-    cipher: { encrypt: notYet, decrypt: notYet },
     trash: async (path) => {
       const { default: trash } = await import('trash');
       await trash(path, { glob: false });

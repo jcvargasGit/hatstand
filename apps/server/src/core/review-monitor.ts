@@ -76,7 +76,7 @@ export class ReviewMonitor {
   private watchedTasks(): Task[] {
     return this.options.store
       .listCompanies()
-      .filter((company) => !company.archivedAt)
+      .filter((company) => !company.archivedAt && this.options.secrets.isOpen(company.id))
       .flatMap((company) => this.options.store.listTasks(company.id))
       .filter((task) => task.isolated && task.worktrees.length > 0 && task.status !== 'done' && !task.archivedAt);
   }

@@ -25,6 +25,7 @@ const ofTask = arg('taskId', taskId);
 const ofSession = arg('sessionId', sessionId);
 const ofAccount = arg('accountId', ref);
 const ofKey = arg('name', secretNameSchema);
+const passphrase = text(1, 1000);
 const onOrOff = arg('enabled', z.boolean());
 const section = z.enum(['knowledge', 'llm-config', 'planning']);
 const withoutRepeats = (ids: string[]) => new Set(ids).size === ids.length;
@@ -114,6 +115,9 @@ export const methods = defineMethods({
   setSecret: write(ofClient, ofKey, arg('value', text(1, 20_000))),
   deleteSecret: write(ofClient, ofKey),
   importEnvFile: write(ofClient, arg('text', text(0, 1_000_000))),
+  keyProtection: read(),
+  unlockKeys: write(arg('passphrase', passphrase)),
+  chooseKeyProtection: write(arg('protection', z.enum(['keychain', 'passphrase', 'key-file'])), arg('passphrase', passphrase.optional())),
 
   // Repositories
   connectGitSource: write(ofClient, arg('source', gitSourceSchema), arg('token', text(0, 500).optional())),

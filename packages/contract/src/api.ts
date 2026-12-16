@@ -30,6 +30,11 @@ export type Snapshot = {
 export type FolderEntry = { name: string; kind: 'directory' | 'file' };
 export type FolderListing = { path: string; parent: string | null; entries: FolderEntry[] };
 
+/** What opens the keys of the clients in the server. */
+export type KeyProtection = 'keychain' | 'passphrase' | 'key-file';
+/** `protection` is null before the first key. `reason` says why the keys are closed. */
+export type KeyProtectionStatus = { protection: KeyProtection | null; open: boolean; canUseKeychain: boolean; reason?: string };
+
 export type RepoCandidate = { name: string; path: string };
 
 export type RemoteRepo = {
@@ -281,6 +286,10 @@ export type HatstandApi = {
   deleteSecret(companyId: string, name: string): Promise<void>;
   /** Saves the values of an env file, whose text the interface read. Says how many there were. */
   importEnvFile(companyId: string, text: string): Promise<number>;
+  keyProtection(): Promise<KeyProtectionStatus>;
+  unlockKeys(passphrase: string): Promise<void>;
+  /** Protects the keys in another way. The server asks for a passphrase of 12 characters or more. */
+  chooseKeyProtection(protection: KeyProtection, passphrase?: string): Promise<void>;
   openClientFolder(companyId: string, folder: ClientFolderSection | 'instructions'): Promise<void>;
   folderSwitchImpact(companyId: string, section: ClientFolderSection): Promise<FolderSwitchImpact>;
   listPastFolders(companyId: string, section: ClientFolderSection): Promise<PastFolder[]>;

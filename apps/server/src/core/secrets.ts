@@ -24,7 +24,29 @@ export function canEncryptSafely({ platform, encryptionAvailable, linuxBackend }
   return platform !== 'linux' || !UNSAFE_LINUX_BACKENDS.has(linuxBackend ?? 'unknown');
 }
 
-const secretsSchema = z.record(z.string(), z.string());
+export const secretsSchema = z.record(z.string(), z.string());
+
+/** Where the values of the keys are kept, sealed. */
+export type SecretVault = {
+  /** Whether the keys of this client can be read now. A client with no keys is always open. */
+  isOpen(companyId: string): boolean;
+  /** Makes it possible to save the first key. */
+  prepare(companyId: string): Promise<void>;
+  /** Throws when they cannot be read. It never gives an empty list then, because that would look like a client with no keys. */
+  read(companyId: string): Record<string, string>;
+  write(companyId: string, values: Record<string, string>): void;
+};
+
+/** The keys as the Electron app keeps them: one file for each client, sealed by the system keychain. */
+export const cipherVault = (paths: DataPaths, cipher: SecretCipher): SecretVault => ({
+  isOpen: () => true,
+  prepare: async () => {},
+  read: (companyId) => {
+    const file = paths.secretsFile(companyId);
+    return existsSync(file) ? secretsSchema.parse(JSON.parse(cipher.decrypt(readFileSync(file)))) : {};
+  },
+  write: (companyId, values) => writePrivateFile(paths.secretsFile(companyId), cipher.encrypt(JSON.stringify(values))),
+});
 
 type AllDetails = Record<string, KeyDetails>;
 
@@ -32,24 +54,30 @@ type AllDetails = Record<string, KeyDetails>;
 export type KeyCheckOutcome = Pick<KeyCheck, 'result' | 'expiresAt'>;
 
 /**
- * The keys of each client. Values live in secrets.enc, sealed with the system keychain. What Hatstand knows
- * about a key that is not secret (when it was saved, a note, the last check) lives next to it in keys.yaml.
+ * The keys of each client. Their values live sealed in the vault. What Hatstand knows about a key that is not
+ * secret (its name, when it was saved, a note, the last check) lives in keys.yaml, and is there while the vault is closed.
  */
 export class SecretStore {
   constructor(
     private readonly paths: DataPaths,
-    private readonly cipher: SecretCipher,
+    private readonly vault: SecretVault,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   read(companyId: string): Record<string, string> {
-    const file = this.paths.secretsFile(companyId);
-    if (!existsSync(file)) return {};
-    return secretsSchema.parse(JSON.parse(this.cipher.decrypt(readFileSync(file))));
+    return this.vault.read(companyId);
+  }
+
+  isOpen(companyId: string): boolean {
+    return this.vault.isOpen(companyId);
+  }
+
+  prepare(companyId: string): Promise<void> {
+    return this.vault.prepare(companyId);
   }
 
   names(companyId: string): string[] {
-    return Object.keys(this.read(companyId)).sort();
+    return Object.keys(this.isOpen(companyId) ? this.read(companyId) : this.readDetails(companyId)).sort();
   }
 
   list(companyId: string): KeyInfo[] {
@@ -60,17 +88,18 @@ export class SecretStore {
   /** Saves values. A key that is new or changed starts over: it has a new date and no check. */
   merge(companyId: string, values: Record<string, string>): void {
     const before = this.read(companyId);
-    this.write(companyId, { ...before, ...values });
+    const after = { ...before, ...values };
+    this.vault.write(companyId, after);
     const changed = Object.keys(values).filter((name) => before[name] !== values[name]);
     if (changed.length === 0) return;
-    const details = this.readDetails(companyId);
+    const details = { ...Object.fromEntries(Object.keys(after).map((name) => [name, {}])), ...this.readDetails(companyId) };
     const savedAt = this.now().toISOString();
     const fresh = Object.fromEntries(changed.map((name) => [name, { ...withoutCheck(details[name]), savedAt }]));
     this.writeDetails(companyId, { ...details, ...fresh });
   }
 
   remove(companyId: string, name: string): void {
-    this.write(companyId, without(this.read(companyId), name));
+    this.vault.write(companyId, without(this.read(companyId), name));
     const details = this.readDetails(companyId);
     if (name in details) this.writeDetails(companyId, without(details, name));
   }
@@ -100,10 +129,6 @@ export class SecretStore {
     const { note: _old, ...rest } = details[name] ?? {};
     const text = note.trim();
     this.writeDetails(companyId, { ...details, [name]: text ? { ...rest, note: text } : rest });
-  }
-
-  private write(companyId: string, values: Record<string, string>): void {
-    writePrivateFile(this.paths.secretsFile(companyId), this.cipher.encrypt(JSON.stringify(values)));
   }
 
   /** A missing or damaged file means Hatstand knows nothing extra about the keys. The keys still work. */

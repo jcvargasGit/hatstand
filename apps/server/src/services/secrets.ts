@@ -19,11 +19,13 @@ export function createSecretService({ secrets, emit, fetch }: Pick<ServiceContex
       emit('state-changed', null);
     },
     setSecret: async (companyId, name, value) => {
+      await secrets.prepare(companyId);
       secrets.merge(companyId, { [secretNameSchema.parse(name)]: value });
       emit('state-changed', null);
     },
     importEnvFile: async (companyId, text) => {
       const values = parseEnvFile(text);
+      await secrets.prepare(companyId);
       secrets.merge(companyId, values);
       emit('state-changed', null);
       return Object.keys(values).length;

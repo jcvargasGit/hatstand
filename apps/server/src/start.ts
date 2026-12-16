@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import type { Settings } from './config';
 import { createHatstand, type HatstandPorts } from './container';
 import { takeFolder } from './core/folder-lock';
-import { assertOutsideGit } from './core/paths';
+import { assertOutsideGit, dataPaths } from './core/paths';
 import { isLocalOrigin } from './config';
 import { createLog } from './log';
 import { NOT_CONNECTED } from './not-connected';
@@ -17,6 +17,9 @@ import { Devices } from './security/devices';
 import { createOrigins } from './security/origins';
 import { currentCaller } from './transport/caller';
 import { createDispatch } from './transport/dispatch';
+import { clientKeys, hasSealedKeys } from './security/client-keys';
+import { Keyring } from './security/keyring';
+import { systemKeychain, type Keychain } from './platform/keychain';
 import { createHttp } from './transport/http';
 import { createHub } from './transport/hub';
 import { acceptSockets } from './transport/socket';
@@ -32,6 +35,8 @@ export type ServerOptions = {
   log?: (line: string) => void;
   /** Takes the place of what is outside, in the sandbox and in the tests. */
   ports?: Partial<HatstandPorts>;
+  /** Gives the place of the keychain for each use. */
+  keychain?: (use?: string) => Keychain;
   webRoot?: string;
   notConnected?: typeof NOT_CONNECTED;
   pingMs?: number;
@@ -46,7 +51,7 @@ export type RunningServer = {
   close(): Promise<void>;
 };
 
-export async function startServer({ settings, userHome, log: write = console.log, ports, webRoot = WEB_ROOT, notConnected = NOT_CONNECTED, pingMs }: ServerOptions): Promise<RunningServer> {
+export async function startServer({ settings, userHome, log: write = console.log, ports, keychain = (use) => systemKeychain(settings.home, use), webRoot = WEB_ROOT, notConnected = NOT_CONNECTED, pingMs }: ServerOptions): Promise<RunningServer> {
   const { home } = settings;
   assertOutsideGit(home);
   const letGo = takeFolder(home);
@@ -68,6 +73,10 @@ export async function startServer({ settings, userHome, log: write = console.log
     devices.removeUnused();
     undo.push(() => clearInterval(removingUnused));
 
+    const paths = dataPaths(home);
+    const keyring = new Keyring({ file: join(home, 'server', 'key.json'), keychain: keychain(), keychainTrial: keychain('-trial'), keyFile: settings.keyFile, hasSealedKeys: () => hasSealedKeys(paths) });
+    await keyring.start();
+
     const hatstand = await createHatstand({
       ...serverPorts(),
       userHome,
@@ -75,6 +84,11 @@ export async function startServer({ settings, userHome, log: write = console.log
       emit: hub.emit,
       notify: (notice) => hub.emit('notification', { id: randomUUID(), ...notice }),
       devices: access.port,
+      keys: {
+        vault: clientKeys(paths, keyring),
+        protection: { status: () => keyring.status(), unlock: (passphrase) => keyring.unlock(passphrase), choose: (protection, passphrase) => keyring.choose(protection, passphrase) },
+        onOpen: (listener) => keyring.onOpen(listener),
+      },
       safeMode: settings.safeMode,
       ...ports,
     });

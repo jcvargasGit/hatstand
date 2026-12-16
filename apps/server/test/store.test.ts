@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assertOutsideGit, dataPaths, resolveUserPath, type DataPaths } from '../src/core/paths';
-import { SecretStore, type SecretCipher } from '../src/core/secrets';
+import { cipherVault, SecretStore, type SecretCipher } from '../src/core/secrets';
 import { slugify, Store } from '../src/core/store';
 
 const reversingCipher: SecretCipher = {
@@ -484,7 +484,7 @@ describe('epics and subtasks', () => {
 
 describe('SecretStore', () => {
   it('never writes plain values and keeps clients apart', () => {
-    const secrets = new SecretStore(paths, reversingCipher);
+    const secrets = new SecretStore(paths, cipherVault(paths, reversingCipher));
     store.createCompany('Acme', '#112233');
     secrets.merge('acme', { JIRA_API_TOKEN: 'plain-value' });
 
@@ -505,7 +505,7 @@ describe('what the SecretStore knows about each key', () => {
 
   beforeEach(() => {
     clock = new Date('2026-11-18T10:00:00.000Z');
-    secrets = new SecretStore(paths, reversingCipher, () => clock);
+    secrets = new SecretStore(paths, cipherVault(paths, reversingCipher), () => clock);
     store.createCompany('Acme', '#112233');
   });
 

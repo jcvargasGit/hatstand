@@ -5,6 +5,7 @@ import { WebSocket } from 'ws';
 import type { HatstandApi, HatstandEvents } from '@hatstand/contract/api';
 import type { Answer, ServerMessage } from '@hatstand/contract/protocol';
 import type { Settings } from '../../src/config';
+import type { Keychain } from '../../src/platform/keychain';
 import { readRunInfo } from '../../src/run-info';
 import { startServer, type RunningServer, type ServerOptions } from '../../src/start';
 import { makeHome, type TestHome } from './home';
@@ -37,6 +38,23 @@ export type TestConnection = {
   socket: WebSocket;
 };
 
+/** A computer with no keychain. */
+const noKeychainHere = async () => {
+  throw new Error('There is no keychain here.');
+};
+export const noKeychain: Keychain = { read: noKeychainHere, save: noKeychainHere, remove: noKeychainHere };
+
+/** A keychain that lives in memory, with one place for each use. It stays while the test starts the server again. */
+export function memoryKeychain() {
+  const saved = new Map<string, string>();
+  const keychain = (use = ''): Keychain => ({
+    read: async () => saved.get(use) ?? null,
+    save: async (value) => void saved.set(use, value),
+    remove: async () => void saved.delete(use),
+  });
+  return { keychain, saved };
+}
+
 const running = new Set<TestServer>();
 
 /** Stops every server a test left running. */
@@ -55,6 +73,7 @@ export async function startTestServer({ settings, home = makeHome('hatstand-serv
   const server = await startServer({
     log: (line) => logs.push(line),
     webRoot: join(home.root, 'no-web'),
+    keychain: () => noKeychain,
     ...options,
     userHome,
     ports: { fetch: noNetwork, trash: async () => { throw new Error('A test tried to use the trash.'); }, ...options.ports },

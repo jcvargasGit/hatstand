@@ -1,5 +1,6 @@
 // The settings of the server, from the environment. A wrong one stops the start, with the reason.
 import { existsSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { expandUserPath } from './core/paths';
 
@@ -17,6 +18,9 @@ export type Settings = {
 
 export const DEFAULT_HOME = '.hatstand-server-dev';
 export const DEFAULT_PORT = 4317;
+/** Where the sandbox keeps its made-up world. */
+export const SANDBOX_FOLDER = join(tmpdir(), 'hatstand-server-sandbox');
+export const sandboxHome = (root = SANDBOX_FOLDER) => join(root, 'data');
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost'];
 
 export const isLocalOrigin = (origin: string): boolean => {

@@ -19,6 +19,7 @@ import { createFolderService } from './folders';
 import { createGitIdentityService } from './git-identity';
 import { createGuardService, type RepoProtection } from './guard';
 import { createGuideService } from './guides';
+import type { KeyProtectionService } from './key-protection';
 import { createNewTaskDraftService, type NewTaskWindows } from './new-task-drafts';
 import { createPlanningService } from './planning';
 import { createPreferenceService, type PreferenceServiceDeps } from './preferences';
@@ -51,7 +52,7 @@ export const DESKTOP_METHODS = [
 export type DesktopMethod = (typeof DESKTOP_METHODS)[number];
 
 /** Every method of the API that works without Electron, and without the server. */
-export type ServiceApi = Omit<HatstandApi, DesktopMethod | keyof DeviceService>;
+export type ServiceApi = Omit<HatstandApi, DesktopMethod | keyof DeviceService | keyof KeyProtectionService>;
 
 /** What the services use from the parts that run processes or timers. The composition root passes the real ones; a test passes fakes. */
 export type ServiceDeps = PreferenceServiceDeps & {

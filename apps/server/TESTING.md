@@ -129,3 +129,25 @@ call installGuard '{"companyId":"acme"}'
 ```json expect
 { "ok": false, "error": { "code": "REFUSED" } }
 ```
+
+## Phase 4B: keys
+
+Without a keychain, a passphrase protects the keys. Which protection is used, and whether the keys are open:
+
+```bash skip
+call keyProtection '{}'
+call chooseKeyProtection '{"protection":"passphrase","passphrase":"a long passphrase"}'
+call setSecret '{"companyId":"acme","name":"API_KEY","value":"made-up"}'
+```
+
+No answer ever has the value of a key:
+
+```bash
+call listKeys '{"companyId":"acme"}'
+```
+
+```json expect
+{ "ok": true, "result": [] }
+```
+
+To try GitHub, GitLab, Jira and an agent without any account, use the sandbox. See [SANDBOX.md](SANDBOX.md).

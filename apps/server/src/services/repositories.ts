@@ -110,6 +110,7 @@ export function createRepositoryService({ store, paths, secrets, tools, emit, us
       if (!token) throw new Error('Paste a token so Hatstand can see this client\'s repositories.');
       // A token that was only pasted is not the saved key, so its rejection says nothing about that key.
       const repos = pasted ? await listRemoteRepos(source, token, fetch) : await listWithSavedToken(companyId, source, token);
+      await secrets.prepare(companyId);
       secrets.merge(companyId, {
         [tokenName]: token,
         ...(source.provider === 'gitlab' ? { GITLAB_URL: gitOrigin(source) } : {}),

@@ -1,4 +1,4 @@
-// Runs the Hatstand server and its commands: start, pair, devices, token.
+// Runs the Hatstand server and its commands: start, sandbox, pair, devices, token.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +7,8 @@ const root = resolve(import.meta.dirname, '..');
 const server = resolve(root, 'apps/server');
 const [command = 'start', ...args] = process.argv.slice(2);
 
-if (command === 'start' && existsSync(resolve(root, 'apps/web/vite.config.ts'))) {
+const entries = { start: 'src/main.ts', sandbox: 'sandbox/main.ts' };
+if (command in entries && existsSync(resolve(root, 'apps/web/vite.config.ts'))) {
   const { status } = spawnSync('pnpm', ['--filter', '@hatstand/web', 'build'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   if (status !== 0) {
     console.error('The web app could not be built.');
@@ -15,7 +16,7 @@ if (command === 'start' && existsSync(resolve(root, 'apps/web/vite.config.ts')))
   }
 }
 
-const entry = command === 'start' ? ['src/main.ts'] : ['src/cli/main.ts', command, ...args];
+const entry = command in entries ? [entries[command], ...args] : ['src/cli/main.ts', command, ...args];
 const child = spawn(process.execPath, ['--import', 'tsx', ...entry], { cwd: server, stdio: 'inherit' });
 // With Ctrl+C the terminal tells both processes. Any other way of stopping tells only this one.
 process.on('SIGINT', () => {});
