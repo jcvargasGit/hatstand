@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bridge, Snapshot } from '@hatstand/contract/api';
 import type { Company, Session, SessionState, Task } from '@hatstand/contract/schemas';
 import { TaskPanel } from '../src/components/TaskPanel';
+import { CallFailed } from '../src/lib/connection/call-failed';
 import { FILES_REFRESH_MS, TerminalInfoPanel } from '../src/components/TerminalInfoPanel';
 
 vi.mock('../src/components/MarkdownEditor', () => ({
@@ -39,15 +40,16 @@ const task: Task = { id: 't', companyId: 'acme', title: 'Fix login', description
 const renderPanel = (state: SessionState = 'idle', notes = SUMMARY, value: Task = task) => render(<TerminalInfoPanel task={value} company={company} session={session(state)} notes={notes} onLeave={vi.fn()} />);
 const updateButton = () => screen.getByRole<HTMLButtonElement>('button', { name: /Update/ });
 
+function answer(method: string): unknown {
+  if (method === 'readTaskNote') return 'saved note';
+  if (method === 'readNotes') return SUMMARY;
+  if (method === 'listPlaybooks') return { playbooks: [], problems: [] };
+  return method === 'readSubagents' || method === 'listTaskOutputs' || method === 'taskChanges' ? [] : undefined;
+}
+
 beforeEach(() => {
   invoke.mockReset();
-  invoke.mockImplementation(async (method: string) => {
-    if (method === 'readTaskNote') return 'saved note';
-    if (method === 'readNotes') return SUMMARY;
-    if (method === 'listPlaybooks') return { playbooks: [], problems: [] };
-    if (method === 'readSubagents' || method === 'listTaskOutputs' || method === 'taskChanges') return [];
-    return undefined;
-  });
+  invoke.mockImplementation(async (method: string) => answer(method));
   window.hatstand = { invoke, on: () => () => {} } as unknown as Bridge;
   localStorage.clear();
 });
@@ -78,9 +80,9 @@ describe('the note in the panel beside the terminal', () => {
     fireEvent.change(editor, { target: { value: 'a' } });
     fireEvent.change(editor, { target: { value: 'ab' } });
     act(() => vi.advanceTimersByTime(400));
-    expect(invoke).not.toHaveBeenCalledWith('saveTaskNote', 't', expect.anything());
+    expect(invoke).not.toHaveBeenCalledWith('saveTaskNote', 't', expect.anything(), expect.anything());
     act(() => vi.advanceTimersByTime(200));
-    expect(invoke.mock.calls.filter(([method]) => method === 'saveTaskNote')).toEqual([['saveTaskNote', 't', 'ab']]);
+    expect(invoke.mock.calls.filter(([method]) => method === 'saveTaskNote')).toEqual([['saveTaskNote', 't', 'ab', 'saved note']]);
   });
 
   it('saves when leaving the field, and when the panel closes', async () => {
@@ -88,10 +90,29 @@ describe('the note in the panel beside the terminal', () => {
     const editor = await screen.findByLabelText('Task note');
     fireEvent.change(editor, { target: { value: 'left' } });
     fireEvent.blur(editor);
-    expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'left');
+    expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'left', 'saved note');
     fireEvent.change(editor, { target: { value: 'closed' } });
     unmount();
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'closed'));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'closed', 'left'));
+  });
+
+  it('asks which note to keep when it changed in another place, and loses neither', async () => {
+    const read = { readTaskNote: 'saved note' };
+    invoke.mockImplementation(async (method: string, ...args: unknown[]) => {
+      if (method === 'saveTaskNote' && args[2] !== read.readTaskNote) throw new CallFailed('CONFLICT', 'This note also changed in another place.');
+      return method === 'readTaskNote' ? read.readTaskNote : answer(method);
+    });
+    renderPanel();
+    const editor = await screen.findByLabelText('Task note');
+    read.readTaskNote = 'from the laptop';
+    fireEvent.change(editor, { target: { value: 'from the desk' } });
+    fireEvent.blur(editor);
+    expect(await screen.findByText('from the laptop')).toBeTruthy();
+    expect(screen.getByText('from the desk')).toBeTruthy();
+    expect(screen.queryByLabelText('Task note')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep this one' }));
+    expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'from the desk', 'from the laptop');
+    expect((await screen.findByLabelText<HTMLTextAreaElement>('Task note')).value).toBe('from the desk');
   });
 
   it('shows no editor if the note could not be read, so it cannot overwrite it', async () => {

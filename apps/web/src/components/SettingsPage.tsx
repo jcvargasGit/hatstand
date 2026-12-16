@@ -11,6 +11,7 @@ import { AccountsSection } from './AccountsSection';
 import { ClientAvatar } from './ClientAvatar';
 import { AutoSendSection } from './AutoSendSection';
 import { FlagsSection } from './FlagsSection';
+import { DevicesSection } from './DevicesSection';
 import { KeyProtectionSection } from './KeyProtectionSection';
 import { NotificationsSection } from './NotificationsSection';
 import { NewTasksSection } from './NewTasksSection';
@@ -127,6 +128,7 @@ export function SettingsPage({ snapshot, onChanged, onOpenClient, onAddClient }:
           </ul>
         </section>
       )}
+      {!can('system-dialogs') && <DevicesSection />}
       <AccountsSection snapshot={snapshot} onChanged={onChanged} />
       </div>
     </main>

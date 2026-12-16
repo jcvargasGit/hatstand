@@ -116,6 +116,7 @@ describe('a session, using only the network', () => {
     const { session } = await startQuietly(server);
     const [large, small] = await Promise.all([server.connect(), server.connect()]);
     const sessionId = session.id;
+    await Promise.all([large, small].map((page) => page.call('readSessionOutput', { sessionId })));
     await large.call('resizeSession', { sessionId, cols: 150, rows: 40 });
     await large.call('writeSession', { sessionId, data: ' ' });
     await small.call('resizeSession', { sessionId, cols: 70, rows: 20 });
@@ -123,6 +124,8 @@ describe('a session, using only the network', () => {
     await showsText(server, sessionId, 'size 150x40');
     await small.call('writeSession', { sessionId, data: '/size\r' });
     await showsText(server, sessionId, 'size 70x20');
+    const sizes = (page: TestConnection) => page.eventsOf('session-size').map(({ cols, rows }) => `${cols}x${rows}`);
+    expect([sizes(large).at(-1), sizes(small)]).toEqual(['70x20', ['150x40', '150x40', '70x20']]);
   });
 
   it('shows the pull request of what the agent pushed', async () => {

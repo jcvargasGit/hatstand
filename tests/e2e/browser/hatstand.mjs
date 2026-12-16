@@ -20,13 +20,13 @@ const freePort = () =>
   });
 
 /** The Chrome or Chromium of this computer. */
-async function launchBrowser() {
+async function launchBrowser(args) {
   const tries = [{ channel: 'chrome' }, {}, { executablePath: '/usr/bin/chromium' }, { executablePath: '/usr/bin/google-chrome' }];
   const own = process.env.HATSTAND_TEST_BROWSER;
   const problems = [];
   for (const options of own ? [{ executablePath: own }] : tries) {
     try {
-      return await chromium.launch({ ...options, headless: true });
+      return await chromium.launch({ ...options, args, headless: true });
     } catch (error) {
       problems.push(error.message.split('\n')[0]);
     }
@@ -38,7 +38,7 @@ async function launchBrowser() {
 export const SANDBOX = { entry: 'sandbox/main.ts' };
 
 /** Starts everything, runs the suite, and stops everything, also when it fails. */
-export async function withHatstand(name, suite, { env = {}, entry = 'src/main.ts' } = {}) {
+export async function withHatstand(name, suite, { env = () => ({}), entry = 'src/main.ts', browserArgs = [] } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'hatstand-browser-')));
   const home = join(root, 'data');
   const userHome = join(root, 'user');
@@ -51,7 +51,7 @@ export async function withHatstand(name, suite, { env = {}, entry = 'src/main.ts
     new Promise((done, fail) => {
       server = spawn(process.execPath, ['--import', 'tsx', entry], {
         cwd: serverFolder,
-        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: userHome, HATSTAND_PATH: process.env.PATH, HATSTAND_HOME: home, HATSTAND_PORT: String(port), HATSTAND_SANDBOX_DIR: root, ...env },
+        env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: userHome, HATSTAND_PATH: process.env.PATH, HATSTAND_HOME: home, HATSTAND_PORT: String(port), HATSTAND_SANDBOX_DIR: root, ...env({ port }) },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const timer = setTimeout(() => fail(new Error(`The server did not start.\n${output}`)), START_WITHIN_MS);
@@ -84,7 +84,7 @@ export async function withHatstand(name, suite, { env = {}, entry = 'src/main.ts
   };
 
   await start();
-  const browser = await launchBrowser();
+  const browser = await launchBrowser(browserArgs);
   const failures = [];
   /** A page in a browser of its own, already paired. */
   const openPage = async ({ path = '/', base = url, device = 'Test browser', context: options = {} } = {}) => {

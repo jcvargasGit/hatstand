@@ -35,7 +35,7 @@ export function createHub({ onAlive, pingMs = PING_MS }: { onAlive(deviceId: str
 
   const receivers = <E extends keyof HatstandEvents>(event: E, payload: HatstandEvents[E]): Connection[] => {
     const all = [...connections.values()];
-    if (event === 'session-data') return all.filter((connection) => connection.watching.has((payload as HatstandEvents['session-data']).sessionId));
+    if (event === 'session-data' || event === 'session-size') return all.filter((connection) => connection.watching.has((payload as { sessionId: string }).sessionId));
     const caller = currentCaller();
     if (event === 'task-created' && caller) return all.filter((connection) => connection.deviceId === caller.deviceId);
     return all;

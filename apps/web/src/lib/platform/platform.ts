@@ -39,7 +39,7 @@ export async function openLink(url: string): Promise<void> {
 
 export const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
-export type LeavingReason = 'unsaved-text' | 'terminal';
+export type LeavingReason = 'unsaved-text' | 'note-conflict' | 'terminal';
 const reasons = new Set<LeavingReason>();
 const ask = (event: BeforeUnloadEvent) => event.preventDefault();
 

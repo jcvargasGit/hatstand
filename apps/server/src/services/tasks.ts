@@ -10,6 +10,7 @@ import { createTaskWithGuide, makeTaskFromIdea, saveTaskDraft } from '../core/ta
 import { syncTrackers } from '../core/trackers/sync';
 import type { CodeCopies } from './code-copies';
 import { keyOfCaller, type ServiceContext } from './context';
+import { HatstandError } from '../core/errors';
 
 export type TaskService = Pick<
   HatstandApi,
@@ -111,7 +112,12 @@ export function createTaskService({ store, paths, secrets, emit, fetch, lanes, c
     },
     readNotes: async (taskId) => store.readNotes(store.findTask(taskId)),
     readTaskNote: async (taskId) => store.findTask(taskId).note,
-    saveTaskNote: async (taskId, note) => store.saveTaskNote(taskId, note),
+    saveTaskNote: async (taskId, note, expected) => {
+      const now = store.findTask(taskId).note ?? '';
+      // The same text twice is the same page repeating a save whose answer was lost.
+      if (expected !== undefined && now !== expected && now !== note) throw new HatstandError('CONFLICT', 'This note also changed in another place.');
+      store.saveTaskNote(taskId, note);
+    },
     listTaskOutputs: async (taskId) => store.listTaskOutputs(store.findTask(taskId)),
     readTaskOutput: async (taskId, name) => readFileSync(store.taskOutputFile(store.findTask(taskId), name), 'utf8'),
     removeTaskCopies: (taskId) =>

@@ -36,6 +36,12 @@ export class TerminalSizes {
     return terminal.sizes.get(page) ?? null;
   }
 
+  /** The size the terminal has now. */
+  now(sessionId: string): Size | null {
+    const terminal = this.terminals.get(sessionId);
+    return terminal?.sizes.get(terminal.typedBy ?? terminal.askedBy) ?? null;
+  }
+
   /** Whether this page is the one the terminal follows. */
   leads(sessionId: string, page: string): boolean {
     const terminal = this.terminals.get(sessionId);

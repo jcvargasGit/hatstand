@@ -27,7 +27,7 @@ vi.mock('@xterm/xterm', () => ({
     }
   },
 }));
-vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }));
+vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { proposeDimensions() {} } }));
 vi.mock('@xterm/addon-unicode11', () => ({ Unicode11Addon: class {} }));
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }));
 
@@ -44,8 +44,8 @@ beforeEach(() => {
   } as unknown as typeof ResizeObserver;
   window.hatstand = {
     invoke: vi.fn((method: string) => (method === 'readSessionOutput' ? new Promise<SessionOutput>((resolve) => (finishRead = resolve)) : Promise.resolve(undefined))),
-    on: (_event: string, listener: typeof send) => {
-      send = listener;
+    on: (event: string, listener: typeof send) => {
+      if (event === 'session-data') send = listener;
       return () => {};
     },
   } as unknown as Bridge;

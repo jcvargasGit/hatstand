@@ -108,7 +108,7 @@ export async function startServer({ settings, userHome, log: write = console.log
       hatstand.letSleep();
     });
 
-    const dispatch = createDispatch({ api: hatstand.api,  exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
+    const dispatch = createDispatch({ api: hatstand.api, exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
     const webApp = loadWebApp(webRoot);
     const http = createHttp({ origins: () => origins, access, dispatch, webApp });
     acceptSockets(http.server, { origins: () => origins, access, dispatch, hub, version: `${packageVersion}+${webApp.version}` });

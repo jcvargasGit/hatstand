@@ -16,6 +16,7 @@ import { MarkdownComposer } from './MarkdownComposer';
 import { MarkdownView } from './MarkdownView';
 import { PanelSection } from './PanelSection';
 import { useCan } from '../lib/platform/platform';
+import { NoteConflictChoice } from './NoteConflictChoice';
 
 const UPDATE_TIMEOUT_MS = 120_000;
 /** How often the files are read again while the agent works, so the person never has to refresh. */
@@ -113,7 +114,8 @@ export function TerminalInfoPanel({ task, company, session, notes, onLeave }: Te
       {changes.error && <p className="error">{changes.error}</p>}
 
       <PanelSection title="Your note" className="terminal-note" open={sections.isOpen('note')} onToggle={() => sections.toggle('note')}>
-        {note.initialNote !== null && (
+        {note.conflict && <NoteConflictChoice conflict={note.conflict} onChoose={note.choose} />}
+        {note.initialNote !== null && !note.conflict && (
           <MarkdownComposer className="terminal-note-editor" initialValue={note.initialNote} label="Task note" placeholderText="Where you stopped reading, in Markdown" onChange={note.change} onBlur={note.flush} onLeave={onLeave} />
         )}
       </PanelSection>

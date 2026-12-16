@@ -190,7 +190,7 @@ Off in a browser until you turn them on in **Settings**, because the browser nee
 - **Devices**, in Settings: the list, which one is this, when each was used, and **Remove**.
 - **Add a device:** shows a new code.
 - **A note that changed in two places:** `saveTaskNote` can carry the text that the page read. If the note is another one now, the server answers `CONFLICT` and you choose which one to keep.
-- **The same terminal on two devices:** its size follows the one that typed last. The other shows it with a scroll.
+- **The same terminal on two devices:** its size follows the one that typed last. The server says the size with `session-size`, and the other shows it with a scroll.
 
 The token is in the storage of the browser, for this address only.
 

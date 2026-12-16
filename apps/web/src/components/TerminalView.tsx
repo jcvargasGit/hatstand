@@ -65,10 +65,19 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
     const input = terminal.onData(send);
     void reader.catchUp();
 
+    let shown = { cols: 0, rows: 0 };
     const resize = () => {
-      fit.fit();
-      api.resizeSession(sessionId, terminal.cols, terminal.rows).catch(() => undefined);
+      const own = fit.proposeDimensions();
+      if (!own || Number.isNaN(own.cols) || Number.isNaN(own.rows)) return;
+      // With another page in charge of the size, only the server knows whether this one counts now.
+      if (shown.cols === 0) terminal.resize(own.cols, own.rows);
+      api.resizeSession(sessionId, own.cols, own.rows).catch(() => undefined);
     };
+    const stopSize = window.hatstand.on('session-size', ({ sessionId: resized, cols, rows }) => {
+      if (resized !== sessionId) return;
+      shown = { cols, rows };
+      if (terminal.cols !== cols || terminal.rows !== rows) terminal.resize(cols, rows);
+    });
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     resize();
@@ -83,6 +92,7 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
       element.removeEventListener('wheel', matchWheelSpeed, { capture: true });
       input.dispose();
       stopData();
+      stopSize();
       stopReconnected();
       instance.current = null;
       onBlur();

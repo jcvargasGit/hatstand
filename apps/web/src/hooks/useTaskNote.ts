@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, errorMessage } from '../lib/api';
+import { CallFailed } from '../lib/connection/call-failed';
+import { noteConflicts, type NoteConflict } from '../lib/connection/note-conflicts';
 import { saveText } from '../lib/connection/pending-saves';
 
 const SAVE_DELAY_MS = 500;
@@ -7,14 +9,22 @@ const SAVE_DELAY_MS = 500;
 export type TaskNoteState = {
   initialNote: string | null;
   error: string | null;
+  /** The note changed on another device too, and the person has to choose. */
+  conflict: NoteConflict | null;
   change: (note: string) => void;
   flush: () => void;
+  choose: (note: string) => void;
 };
+
+const isConflict = (error: unknown) => error instanceof CallFailed && error.code === 'CONFLICT';
 
 export function useTaskNote(taskId: string): TaskNoteState {
   const [initialNote, setInitialNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const conflict = useSyncExternalStore(noteConflicts.subscribe, () => noteConflicts.of(taskId));
   const unsaved = useRef<string | null>(null);
+  /** The note the server had when this page last read or saved it. */
+  const known = useRef<string | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const flush = useCallback(() => {
@@ -22,7 +32,16 @@ export function useTaskNote(taskId: string): TaskNoteState {
     const note = unsaved.current;
     if (note === null) return;
     unsaved.current = null;
-    saveText(`note of ${taskId}`, () => api.saveTaskNote(taskId, note)).then(
+    const save = async () => {
+      try {
+        await api.saveTaskNote(taskId, note, known.current);
+        known.current = note;
+      } catch (caught) {
+        if (!isConflict(caught)) throw caught;
+        noteConflicts.add(taskId, { mine: note, theirs: await api.readTaskNote(taskId) });
+      }
+    };
+    saveText(`note of ${taskId}`, save).then(
       () => setError(null),
       (caught: unknown) => setError(errorMessage(caught)),
     );
@@ -37,11 +56,24 @@ export function useTaskNote(taskId: string): TaskNoteState {
     [flush],
   );
 
+  const choose = useCallback(
+    (note: string) => {
+      known.current = noteConflicts.of(taskId)?.theirs;
+      unsaved.current = note;
+      setInitialNote(note);
+      noteConflicts.remove(taskId);
+      flush();
+    },
+    [flush, taskId],
+  );
+
   useEffect(() => {
     let active = true;
     api.readTaskNote(taskId).then(
       (note) => {
-        if (active) setInitialNote(note);
+        if (!active) return;
+        known.current = note;
+        setInitialNote(note);
       },
       (caught: unknown) => {
         if (active) setError(errorMessage(caught));
@@ -53,5 +85,5 @@ export function useTaskNote(taskId: string): TaskNoteState {
     };
   }, [taskId, flush]);
 
-  return { initialNote, error, change, flush };
+  return { initialNote, error, conflict, change, flush, choose };
 }

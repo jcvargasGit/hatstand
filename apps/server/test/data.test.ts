@@ -81,3 +81,15 @@ describe('the data, using only the network', () => {
     expect(await server.call('changeTaskClient', { taskId, companyId: 'globex' })).toMatchObject({ ok: false, error: { code: 'REFUSED', message: 'Globex is archived. Restore it to give it tasks.' } });
   });
 });
+
+it('a note that changed in two places is refused, and the same text twice is not', async () => {
+  const server = await startTestServer();
+  await server.ask('createCompany', { name: 'Acme', color: '#3b82f6' });
+  const { id: taskId } = await server.ask<{ id: string }>('createTask', { input: { companyId: 'acme', title: 'Pay faster' } });
+  await server.ask('saveTaskNote', { taskId, note: 'first', expected: '' });
+  expect(await server.call('saveTaskNote', { taskId, note: 'first', expected: '' })).toMatchObject({ ok: true });
+  expect(await server.call('saveTaskNote', { taskId, note: 'second', expected: '' })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+  expect(await server.ask('readTaskNote', { taskId })).toBe('first');
+  await server.ask('saveTaskNote', { taskId, note: 'third' });
+  expect(await server.ask('readTaskNote', { taskId })).toBe('third');
+});

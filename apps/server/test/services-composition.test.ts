@@ -60,7 +60,7 @@ describe('the terminals of the interface', () => {
   it('send each call to the agent signing in when the terminal shows one, and to the task session otherwise', async () => {
     const deps = fakeServiceDeps();
     vi.mocked(deps.signIn.has).mockImplementation((id) => id === 'sign-in');
-    const terminals = createSessionService({ callers: ONE_PERSON }, deps);
+    const terminals = createSessionService({ callers: ONE_PERSON, emit: () => {} }, deps);
 
     await terminals.writeSession('sign-in', 'y');
     await terminals.resizeSession('sign-in', 80, 24);

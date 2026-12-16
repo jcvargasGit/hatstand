@@ -29,3 +29,12 @@ To change the screens and see it at once, use `pnpm web` instead.
 5. Turn the notifications on in **Settings**, go to another program, and let the agent of a task wait for you. There is one notification, also with two tabs open, and a click opens the task.
 6. Protect the keys with a passphrase, start the server again, and save a key. The page asks for the passphrase and then saves the key.
 7. Drop a file on the page, outside an editor. Nothing happens.
+
+## Phase W3: another computer
+
+`pnpm test:browser` does this with two browsers, one of them through an address with HTTPS. By hand, with a real second computer:
+
+1. On the second one, the buttons that open your editor are not there, and the folders have **Copy path**.
+2. Open the same terminal on both. It takes the size of the one that types.
+3. Write the note of a task on both at once. The second one asks which one to keep.
+4. Remove the second computer in **Settings**. It loses its access at once.

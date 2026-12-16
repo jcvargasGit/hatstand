@@ -204,3 +204,20 @@ These open a window on this computer, so they are for when you want to see it:
 call openClientFolder '{"companyId":"acme","folder":"knowledge"}'
 call openClientInEditor '{"companyId":"acme"}'
 ```
+
+## Phase 7: other devices
+
+With an address that is not of this computer and has no HTTPS, the server refuses to start and says why:
+
+```bash
+HATSTAND_ORIGINS=http://example.com HATSTAND_HOME=$(mktemp -d) pnpm -s server:start 2>&1 | grep -q https && echo refused
+```
+
+By a person, with a second computer and [Tailscale](https://tailscale.com):
+
+1. Run `tailscale serve --bg 4317`. It prints the address, such as `https://desk.example.ts.net`.
+2. Start the server with that address: `HATSTAND_ORIGINS=https://desk.example.ts.net pnpm server:start`.
+3. In **Settings**, **Add a device**, and open the link on the second computer.
+4. Remove it in **Settings** on the first one. The second one asks for a code at once.
+
+Never open the server to the public internet.

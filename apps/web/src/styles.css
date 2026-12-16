@@ -1186,7 +1186,7 @@ button.danger {
 .terminal-host {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   border-radius: 10px;
   background: var(--terminal);
 }
@@ -6168,4 +6168,53 @@ button.icon-button {
   justify-content: flex-start;
   width: 100%;
   border: 0;
+}
+
+.note-conflict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.note-conflict p,
+.note-conflict h4 {
+  margin: 0;
+}
+
+.note-conflict section {
+  width: 100%;
+}
+
+.note-conflict pre {
+  max-height: 160px;
+  margin: 0.3rem 0;
+  padding: 0.5rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+
+.device-name {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.device-name small {
+  color: var(--muted);
+}
+
+.device-invite {
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.device-invite p {
+  margin: 0 0 0.4rem;
+  overflow-wrap: anywhere;
 }

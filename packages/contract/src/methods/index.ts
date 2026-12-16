@@ -66,7 +66,7 @@ export const methods = defineMethods({
   reorderTasks: write(arg('taskIds', z.array(taskId).max(5000).refine(withoutRepeats, 'A task is twice in the list.'))),
   readNotes: read(ofTask),
   readTaskNote: read(ofTask),
-  saveTaskNote: write(ofTask, arg('note', text(0, 200_000))),
+  saveTaskNote: write(ofTask, arg('note', text(0, 200_000)), arg('expected', text(0, 200_000).optional())),
   listTaskOutputs: read(ofTask),
   readTaskOutput: read(ofTask, arg('name', fileName)),
   removeTaskCopies: write(ofTask),

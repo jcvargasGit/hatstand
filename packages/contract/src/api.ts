@@ -283,7 +283,8 @@ export type HatstandApi = {
   deleteTask(taskId: string): Promise<void>;
   readNotes(taskId: string): Promise<string>;
   readTaskNote(taskId: string): Promise<string>;
-  saveTaskNote(taskId: string, note: string): Promise<void>;
+  /** With `expected`, the note this page read. It is refused with CONFLICT when the note is another one now. */
+  saveTaskNote(taskId: string, note: string, expected?: string): Promise<void>;
   refreshTaskSummary(taskId: string): Promise<void>;
   openTaskNotesInEditor(taskId: string): Promise<string>;
   listTaskOutputs(taskId: string): Promise<TaskOutput[]>;
@@ -399,6 +400,8 @@ export type HatstandApi = {
 export type HatstandEvents = {
   /** A session waits for the person, or there is news of a review. The server sends it, and each page decides how to show it. */
   notification: { id: string; title: string; body: string; taskId?: string };
+  /** The size a terminal has now, for the pages that show it. It follows the one that typed last. */
+  'session-size': { sessionId: string; cols: number; rows: number };
   'session-data': { sessionId: string; data: string; end: number };
   'state-changed': null;
   /** A task was created in a window of its own, or arrived in another client, for the main window to select. `draftId` says which window. */

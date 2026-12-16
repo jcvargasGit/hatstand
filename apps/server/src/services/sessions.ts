@@ -24,7 +24,7 @@ export type SessionServiceDeps = {
 };
 
 /** The terminals of the interface. A terminal shows either a task session or an agent signing in, and each call goes to the one it shows. */
-export function createSessionService({ callers }: Pick<ServiceContext, 'callers'>, { sessions, signIn }: SessionServiceDeps): SessionService {
+export function createSessionService({ callers, emit }: Pick<ServiceContext, 'callers' | 'emit'>, { sessions, signIn }: SessionServiceDeps): SessionService {
   const sizes = new TerminalSizes(callers.isConnected);
   const terminal = (sessionId: string) => (signIn.has(sessionId) ? signIn : sessions);
   return {
@@ -38,7 +38,10 @@ export function createSessionService({ callers }: Pick<ServiceContext, 'callers'
         if (!sizes.leads(sessionId, page)) return;
       } else if (page) {
         const size = sizes.typed(sessionId, page);
-        if (size) terminal(sessionId).resize(sessionId, size.cols, size.rows);
+        if (size) {
+          terminal(sessionId).resize(sessionId, size.cols, size.rows);
+          emit('session-size', { sessionId, ...size });
+        }
       }
       terminal(sessionId).write(sessionId, data);
     },
@@ -46,6 +49,8 @@ export function createSessionService({ callers }: Pick<ServiceContext, 'callers'
     resizeSession: async (sessionId, cols, rows) => {
       const page = callers.page();
       if (!page || sizes.asks(sessionId, page, { cols, rows })) terminal(sessionId).resize(sessionId, cols, rows);
+      const now = page && sizes.now(sessionId);
+      if (now) emit('session-size', { sessionId, ...now });
     },
     readSessionBuffer: async (sessionId) => terminal(sessionId).readBuffer(sessionId),
     readSessionOutput: async (sessionId, from) => terminal(sessionId).readOutput(sessionId, from),
