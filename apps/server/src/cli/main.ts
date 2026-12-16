@@ -1,6 +1,7 @@
 // The commands of the terminal. They talk to the server that is running, as any other device does.
 import { homedir } from 'node:os';
 import { readSettings, sandboxHome } from '../config';
+import { backupCommand } from './backup';
 import { devicesCommand, pairCommand, tokenCommand } from './devices';
 import { probeShellTools } from '../core/shell';
 import { readFeatures } from '../platform/features';
@@ -11,6 +12,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<string>> = {
   token: async () => tokenCommand(runningServer()),
   pair: async () => pairCommand(runningServer()),
   check: async () => describeFeatures(readFeatures({ tools: await probeShellTools(), safeMode: readSettings(process.env, homedir()).safeMode })),
+  backup: async (args) => backupCommand(args, homedir()),
   devices: async (args) => devicesCommand(runningServer(), args),
 };
 

@@ -1,5 +1,6 @@
 {
   "name": "@hatstand/desktop",
+  "productName": "hatstand",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",

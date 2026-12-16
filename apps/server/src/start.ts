@@ -8,6 +8,7 @@ import { createHatstand, type HatstandPorts } from './container';
 import { takeFolder } from './core/folder-lock';
 import { assertOutsideGit, dataPaths } from './core/paths';
 import { isLocalOrigin } from './config';
+import { requireBackup } from './core/backup';
 import { draftFiles } from './core/draft-files';
 import { probeShellTools } from './core/shell';
 import { createLog } from './log';
@@ -54,6 +55,7 @@ export type RunningServer = {
 export async function startServer({ settings, userHome, log: write = console.log, ports, keychain = (use) => systemKeychain(settings.home, use), webRoot = WEB_ROOT, pingMs }: ServerOptions): Promise<RunningServer> {
   const { home } = settings;
   assertOutsideGit(home);
+  if (settings.realData) requireBackup(home);
   const letGo = takeFolder(home);
   const undo: (() => void)[] = [letGo];
   try {

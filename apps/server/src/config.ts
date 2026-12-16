@@ -13,6 +13,7 @@ export type Settings = {
   safeMode: boolean;
   keyFile: string | null;
   /** The person said that the server may use the folder of the app they work in. */
+  /** The folder is the one of the app the person works in, which needs a checked copy first. */
   realData: boolean;
 };
 
@@ -89,9 +90,11 @@ function readSwitch(name: string, value: string | undefined, fallback: boolean):
   return value === 'on';
 }
 
+const isRealFolder = (home: string, userHome: string) => isInside(followLinks(home), followLinks(join(userHome, '.hatstand')));
+
 export function readSettings(env: NodeJS.ProcessEnv, userHome: string): Settings {
-  const realData = env.HATSTAND_REAL_DATA === '1';
-  const home = readHome(env, userHome, realData);
+  const home = readHome(env, userHome, env.HATSTAND_REAL_DATA === '1');
+  const realData = isRealFolder(home, userHome);
   const host = env.HATSTAND_HOST || '127.0.0.1';
   const origins = (env.HATSTAND_ORIGINS ?? '').split(',').map((item) => item.trim()).filter(Boolean).map(readOrigin);
   if (!LOCAL_HOSTS.includes(host) && !origins.some((origin) => !isLocalOrigin(origin))) {

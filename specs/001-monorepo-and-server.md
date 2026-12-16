@@ -504,8 +504,10 @@ The server refuses `~/.hatstand-dev`, and `~/.hatstand` without `HATSTAND_REAL_D
 The server takes over `~/.hatstand` in the same place, so the commit checks installed in repositories still find their script.
 
 1. `pnpm server:backup --from <folder>` copies the folder, with `worktrees/`, which can hold work not saved in git. It compares every file and leaves a record of the copy. It refuses while a program holds the lock.
-2. The server accepts the real folder only with `HATSTAND_REAL_DATA=1` and that record.
-3. `pnpm desktop:export-keys` opens the keys of Electron without a window, and sends each one to the running server with `setSecret`. The old file is renamed to `secrets.enc.electron-backup`. The notes stay. The date of each key is the one of the move, and its last check starts over. The other way is to paste the keys again.
+2. The server accepts the real folder only with `HATSTAND_REAL_DATA=1` and that record. The copy must be in its place the first time. After that it can be moved.
+3. `pnpm desktop:export-keys` opens the keys of Electron without a window, and sends each one to the running server with `setSecret`. While they move, it is called `secrets.enc.moving`, so a move that was cut can go on. The old file ends as `secrets.enc.electron-backup`. The notes stay. The date of each key is the one of the move, and its last check starts over. The other way is to paste the keys again.
+
+The name of the desktop app in `apps/desktop/package.json` stays `hatstand`, because the keychain keeps its key under that name.
 
 The app already installed does not know about the lock, so it must be closed first. **An agent never runs these steps on the real folder.** They are tested with a made-up one.
 
