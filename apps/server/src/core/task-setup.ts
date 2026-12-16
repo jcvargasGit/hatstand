@@ -59,6 +59,10 @@ const savedDraft = (store: Store, draftId: string | null): Task | undefined => {
   }
 };
 
+/** The draft of a form that does not know it yet, because the answer that had its id was lost. */
+const draftOfForm = (store: Store, { companyId, suggestionKey }: NewTaskDraft): Task | undefined =>
+  suggestionKey === undefined ? undefined : store.listTasks(companyId).find((task) => task.status === 'idea' && task.draft?.suggestionKey === suggestionKey);
+
 /**
  * Saves the New task form as a draft in the backlog of its client, and returns the id of the draft.
  * The same draft is written again while the person types. A form moved to another client leaves the
@@ -66,7 +70,7 @@ const savedDraft = (store: Store, draftId: string | null): Task | undefined => {
  */
 export function saveTaskDraft(store: Store, draftId: string | null, input: NewTaskDraft): string | null {
   const form = newTaskDraftSchema.parse(input);
-  const existing = savedDraft(store, draftId);
+  const existing = draftId === null ? draftOfForm(store, form) : savedDraft(store, draftId);
   if (!hasDraftText(form)) {
     if (existing) store.deleteTask(existing.id);
     return null;

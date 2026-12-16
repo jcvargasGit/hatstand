@@ -6,7 +6,7 @@ What each part of Hatstand does. To install it, see [Getting started](getting-st
 
 ### Finding your way around
 
-Press **⌘K** (Ctrl+Shift+K elsewhere) to search tasks, notes, clients, repositories and client documents across every active client, and to run actions. **⌘N** starts a task, **⌘J** jumps to the next task waiting for you, and **⌘,** opens settings.
+Press **⌘K** (Ctrl+Shift+K elsewhere) to search tasks, notes, clients, repositories and client documents across every active client, and to run actions. **⌘N** starts a task in the window of the desktop, because a browser keeps that shortcut for itself, **⌘J** jumps to the next task waiting for you, and **⌘,** opens settings.
 
 In the terminal, **Shift+Enter** adds a new line, **⌘←** and **⌘→** move to the start and end of the line, **⌘⌫** deletes to the start of the line, and web links open with a click.
 
@@ -57,7 +57,7 @@ Every client has one page with its links: Slack, Jira, GitHub, Confluence, produ
 
 A client's work is split into areas, such as search or a mobile app. Every task belongs to an area. Each client has a **Core** area for tasks that belong to no other, and it cannot be deleted. Deleting another area moves its tasks to Core.
 
-Each area has the same view as **Documents** for its private notes, instructions and tips, along with its links, tasks and repositories. Its files live in `~/.hatstand/companies/<client>/areas/<area>`, a folder named after the area, such as `areas/search`. Agents read its files in its tasks. A client with no repositories works in the private folder of the task's area, so this also suits clients with no code. None of this reaches a repository.
+Each area has the same view as **Documents** for its private notes, instructions and tips, along with its links, tasks and repositories. Its files live in `<data folder>/companies/<client>/areas/<area>`, a folder named after the area, such as `areas/search`. Agents read its files in its tasks. A client with no repositories works in the private folder of the task's area, so this also suits clients with no code. None of this reaches a repository.
 
 Renaming an area in its **Settings** renames its folder too, with every file in it, so the name and the folder always match. This also applies to the default area.
 
@@ -68,7 +68,7 @@ Renaming an area in its **Settings** renames its folder too, with every file in 
 - Hatstand updates what it saved with the old folder: the folder of each session and the files listed under **Changes** outside git. A session that ran inside the folder, which happens in a client with no repositories, starts a new conversation the next time; the notes of its task keep the context.
 - Hatstand does not edit text. A note or document where you or an agent wrote the old path still has the old path.
 
-When Hatstand starts, it moves folders made by older versions: areas named by an id get their readable name, and files of the removed client projects (`projects/`) that are not the starter text go to `areas/core/from-old-project-<id>`. It copies what it changes to `~/.hatstand/backups/folders-<date>` first, and does nothing once everything is in place.
+When Hatstand starts, it moves folders made by older versions: areas named by an id get their readable name, and files of the removed client projects (`projects/`) that are not the starter text go to `areas/core/from-old-project-<id>`. It copies what it changes to `<data folder>/backups/folders-<date>` first, and does nothing once everything is in place.
 
 ### Monorepos and areas
 
@@ -140,7 +140,7 @@ The subagent panel and the notice for a session waiting at its prompt work with 
 
 In **Settings**, archive a client to hide it and its tasks while keeping everything. An archived client can be restored, or removed in one of two ways:
 
-- **Keep the files:** the client's Hatstand folder moves to `~/.hatstand/removed/`. Its hashes stay, so commits in your other protected repositories keep blocking that knowledge.
+- **Keep the files:** the client's Hatstand folder moves to `<data folder>/removed/`. Its hashes stay, so commits in your other protected repositories keep blocking that knowledge.
 - **Delete the files:** the client's Hatstand folder is deleted.
 
 Both delete the client's saved keys and remove Hatstand's commit check from its repositories, restoring any hook that was there before. A repository another client also uses keeps its check. Hatstand never deletes repositories, folders you added from elsewhere, or Claude Code's conversations.
@@ -220,7 +220,7 @@ Hatstand does not manage a browser. For a browser step, connect your own tool to
 
 The repositories you select in a task tell the agent where the work lives. It reads the original folders and does not change them.
 
-When the agent needs to change a repository, it runs `hatstand-edit-repo "<name>"`. Hatstand then creates a git worktree in `~/.hatstand/worktrees/<client>/<task>`, on a new branch named `hatstand/<task>`. It starts from the remote's main branch, and it has no upstream, so a plain `git push` cannot reach main by accident. Two tasks in the same repository cannot change each other's files, and your own checkout stays as you left it.
+When the agent needs to change a repository, it runs `hatstand-edit-repo "<name>"`. Hatstand then creates a git worktree in `<data folder>/worktrees/<client>/<task>`, on a new branch named `hatstand/<task>`. It starts from the remote's main branch, and it has no upstream, so a plain `git push` cannot reach main by accident. Two tasks in the same repository cannot change each other's files, and your own checkout stays as you left it.
 
 A planning repository, or a repository that is a knowledge or skills folder, is for control and not for work: it is not offered for tasks, it gets no copy, it never appears as a changed repository, and it has no commit protection, because what is in it may need to be committed. Choosing a registered repository as the planning repository moves it there.
 
@@ -276,7 +276,7 @@ The assistant reads the tasks, and the code and documents they touch, and propos
 - the tasks that should not be developed at the same time, and why,
 - the tasks left out because they need your decision first, with the question to answer.
 
-It writes the plan as JSON in `~/.hatstand/companies/<client>/tasks/plans/<task>.json`, outside any repository, and names each task by its number, such as 12 for #12. A Zod schema checks it, and the assistant runs `hatstand-check-plan` to check it the same way before it finishes. The planning task shows the plan, and you can edit it there. Each change is checked as you make it.
+It writes the plan as JSON in `<data folder>/companies/<client>/tasks/plans/<task>.json`, outside any repository, and names each task by its number, such as 12 for #12. A Zod schema checks it, and the assistant runs `hatstand-check-plan` to check it the same way before it finishes. The planning task shows the plan, and you can edit it there. Each change is checked as you make it.
 
 **Approve plan** records that you reviewed this exact version. It does not start or change any task, and the backlog stays as it was. If the plan changes after you approve it, the approval no longer counts, and you approve it again.
 

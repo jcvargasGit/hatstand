@@ -24,6 +24,10 @@ The server keeps its data in `~/.hatstand-server-dev`, so it is safe for trying 
 
 Closing the browser stops nothing: the agents run in the server. Stopping the server with Ctrl+C stops them, and each session can be resumed from its task.
 
+### With a copy of your real data
+
+`pnpm dev:sync` replaces what is in `~/.hatstand-server-dev` with a copy of your clients and tasks from `~/.hatstand`, which it only reads. Stop the server first. The copy leaves out sessions, worktrees and the keys of the server. It still points to your real repositories, so an agent started there works on your real code.
+
 ### In a window of its own
 
 `pnpm dev` opens the same app in a window, with the shortcuts that a browser keeps for itself and notifications that need no permission. It needs the server running, and pairs like a browser. For a server on another computer, set `HATSTAND_SERVER_URL` to its `https://` address.

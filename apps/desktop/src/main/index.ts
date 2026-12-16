@@ -28,8 +28,9 @@ const optionsOf = (kind: WindowKind) =>
     dark: nativeTheme.shouldUseDarkColors,
   });
 
-function showOffline(contents: WebContents, origin: string): void {
-  void contents.loadFile(join(__dirname, '../renderer/index.html'), { query: { server: origin } });
+/** `address` is the page that did not load, so trying again opens the same one. */
+function showOffline(contents: WebContents, origin: string, address: string): void {
+  void contents.loadFile(join(__dirname, '../renderer/index.html'), { query: { server: origin, address } });
 }
 
 /** The rules of every page: where it can go, what it can open, and what happens when it closes. */
@@ -45,7 +46,7 @@ function protect(contents: WebContents, origin: string): void {
     return target === 'draft' ? { action: 'allow', overrideBrowserWindowOptions: optionsOf('new-task') } : { action: 'deny' };
   });
   contents.on('did-fail-load', (_event, code, _reason, url, isMainFrame) => {
-    if (isMainFrame && code !== CANCELLED && isOfServer(url, origin)) showOffline(contents, origin);
+    if (isMainFrame && code !== CANCELLED && isOfServer(url, origin)) showOffline(contents, origin, url);
   });
   // Electron closes without a word when the page asks to wait, so the question is here.
   contents.on('will-prevent-unload', (event) => {
@@ -63,14 +64,14 @@ function protect(contents: WebContents, origin: string): void {
   });
 }
 
-function openMainWindow(origin: string): void {
+function openMainWindow(origin: string, path = '/'): void {
   const window = new BrowserWindow(optionsOf('main'));
   mainWindow = window;
   window.on('closed', () => {
     mainWindow = null;
   });
   // A failed load is told by did-fail-load, which shows the page of no server.
-  window.loadURL(`${origin}/`).catch(() => undefined);
+  window.loadURL(`${origin}${path}`).catch(() => undefined);
 }
 
 function answerThePage(origin: string): void {
@@ -86,8 +87,12 @@ function answerThePage(origin: string): void {
     if (shown.size > REMEMBERED_NOTICES) shown.delete([...shown][0] ?? '');
     const notification = new Notification({ title, body });
     notification.on('click', () => {
-      mainWindow?.show();
-      if (taskId) mainWindow?.webContents.send(CHANNELS.notificationClick, taskId);
+      if (!mainWindow) {
+        openMainWindow(origin, taskId ? `/tasks/${encodeURIComponent(taskId)}` : '/');
+        return;
+      }
+      mainWindow.show();
+      if (taskId) mainWindow.webContents.send(CHANNELS.notificationClick, taskId);
     });
     if (!headless) notification.show();
   });

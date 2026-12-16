@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { DeviceInfo } from '@hatstand/contract/api';
+import type { DeviceInfo, PairingInvite } from '@hatstand/contract/api';
 import { DEVICE_REMOVED } from '@hatstand/contract/protocol';
 import { Devices, UNUSED_DEVICE_MS } from '../src/security/devices';
 import { PairingCodes, PAIRING_CODE_MS, Tickets } from '../src/security/one-use';
@@ -65,6 +65,24 @@ describe('removing a device', () => {
     expect((await server.call('listDevices', {}, lost.token)).ok).toBe(false);
     const answer = await keptConnection.call('listDevices');
     expect(answer.ok && (answer.result as DeviceInfo[]).map(({ name }) => name)).toEqual(['Kept']);
+  });
+
+  it('ignores what it still sends, and the codes it made', async () => {
+    const server = await startTestServer();
+    const lost = await server.pair('Lost');
+    const connection = await server.connect(lost.token);
+    const invited = await connection.call('createPairingCode');
+    // A page that never answers the goodbye.
+    connection.socket.pause();
+    await server.ask('removeDevice', { deviceId: lost.deviceId });
+    void connection.call('createCompany', { name: 'Acme', color: '#3b82f6' });
+    const code = invited.ok ? (invited.result as PairingInvite).code : '';
+    const response = await fetch(`${server.url}/api/auth/pair`, { method: 'POST', headers: { 'content-type': 'application/json', origin: server.url }, body: JSON.stringify({ code, name: 'Back again' }) });
+    expect(code).not.toBe('');
+    expect(response.status).toBe(401);
+    connection.socket.resume();
+    await connection.closed;
+    expect((await server.ask<{ companies: unknown[] }>('getSnapshot')).companies).toEqual([]);
   });
 
   it('says when the device was already removed', async () => {

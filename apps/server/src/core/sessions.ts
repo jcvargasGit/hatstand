@@ -72,9 +72,13 @@ export type SessionEvents = {
   onNeedsInput(session: Session): void;
 };
 
+const FIRST_SIZE = { cols: 100, rows: 30 };
+
 export class SessionManager {
   private readonly live = new Map<string, LiveSession>();
   private readonly lastOutput = new Map<string, KeptOutput>();
+  /** Also of sessions that are stopped, so they come back with the size of the page that shows them. */
+  private readonly sizes = new Map<string, { cols: number; rows: number }>();
   private readonly states: SessionStates;
   private readonly copies: TaskCopies;
   private readonly guides: SessionGuides;
@@ -256,8 +260,7 @@ export class SessionManager {
     }
     const child = pty.spawn(executable, launch.args, {
       name: 'xterm-256color',
-      cols: 100,
-      rows: 30,
+      ...(this.sizes.get(session.id) ?? FIRST_SIZE),
       cwd: session.cwd,
       env,
     });
@@ -352,6 +355,7 @@ export class SessionManager {
   }
 
   resize(sessionId: string, cols: number, rows: number): void {
+    this.sizes.set(sessionId, { cols, rows });
     this.live.get(sessionId)?.process.resize(cols, rows);
   }
 

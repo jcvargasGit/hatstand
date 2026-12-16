@@ -210,7 +210,7 @@ call openClientInEditor '{"companyId":"acme"}'
 With an address that is not of this computer and has no HTTPS, the server refuses to start and says why:
 
 ```bash
-HATSTAND_ORIGINS=http://example.com HATSTAND_HOME=$(mktemp -d) pnpm -s server:start 2>&1 | grep -q https && echo refused
+HATSTAND_ORIGINS=http://example.com HATSTAND_HOME=$(mktemp -d) pnpm -s server:start 2>&1 | grep https && echo refused
 ```
 
 By a person, with a second computer and [Tailscale](https://tailscale.com):

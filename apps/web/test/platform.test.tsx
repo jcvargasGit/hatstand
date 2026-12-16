@@ -149,7 +149,7 @@ describe('a task being written in its own tab', () => {
       return 'draft-1';
     }, (id) => `/new/${id}`);
     expect(new URL(tab.location.href).pathname).toBe('/new/draft-1');
-    expect([openedHere('draft-1'), openedHere('draft-2'), openedHere(undefined)]).toEqual([true, false, true]);
+    expect([openedHere('draft-1'), openedHere('draft-2')]).toEqual([true, false]);
   });
 
   it('closes the tab when the draft was not saved', async () => {

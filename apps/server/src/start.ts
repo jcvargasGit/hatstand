@@ -14,16 +14,17 @@ import { probeShellTools } from './core/shell';
 import { createLog } from './log';
 import { serverPorts } from './platform/ports';
 import { removeRunInfo, writeRunInfo } from './run-info';
-import { createAccess } from './security/access';
+import { createAccess, TERMINAL } from './security/access';
 import { Devices } from './security/devices';
 import { createOrigins } from './security/origins';
 import { currentCaller } from './transport/caller';
-import { createDispatch } from './transport/dispatch';
+import { createDispatch, type Dispatch } from './transport/dispatch';
 import { clientKeys, hasSealedKeys } from './security/client-keys';
 import { Keyring } from './security/keyring';
 import { systemKeychain, type Keychain } from './platform/keychain';
 import { createHttp } from './transport/http';
 import { createHub } from './transport/hub';
+import { openLocalDoor } from './transport/local-door';
 import { acceptSockets } from './transport/socket';
 import { loadWebApp } from './transport/web-app';
 
@@ -57,7 +58,7 @@ export async function startServer({ settings, userHome, log: write = console.log
   assertOutsideGit(home);
   if (settings.realData) requireBackup(home);
   const letGo = takeFolder(home);
-  const undo: (() => void)[] = [letGo];
+  const undo: (() => void)[] = [];
   try {
     const log = createLog(write);
     const devices = new Devices(join(home, 'server', 'devices.json'));
@@ -96,7 +97,7 @@ export async function startServer({ settings, userHome, log: write = console.log
       notify: (notice) => hub.emit('notification', { id: randomUUID(), ...notice }),
       devices: access.port,
       keys: {
-        vault: clientKeys(paths, keyring),
+        vault: clientKeys(paths, keyring, () => currentCaller()?.deviceId === TERMINAL && currentCaller()?.method === 'setSecret'),
         protection: { status: () => keyring.status(), unlock: (passphrase) => keyring.unlock(passphrase), choose: (protection, passphrase) => keyring.choose(protection, passphrase) },
         onOpen: (listener) => keyring.onOpen(listener),
       },
@@ -110,25 +111,30 @@ export async function startServer({ settings, userHome, log: write = console.log
       hatstand.letSleep();
     });
 
-    const dispatch = createDispatch({ api: hatstand.api, exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
+    let closing: Promise<void> | null = null;
+    const answer = createDispatch({ api: hatstand.api, exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
+    // Nothing new starts while the server closes, because the next one may already be waiting for the folder.
+    const dispatch: Dispatch = async (...call) => (closing ? { ok: false, error: { code: 'REFUSED', message: 'Hatstand is closing.' } } : answer(...call));
     const webApp = loadWebApp(webRoot);
     const http = createHttp({ origins: () => origins, access, dispatch, webApp });
     acceptSockets(http.server, { origins: () => origins, access, dispatch, hub, version: `${packageVersion}+${webApp.version}` });
     await http.listen({ host: settings.host, port: settings.port });
     const { port } = http.server.address() as AddressInfo;
     origins = createOrigins(port, settings.origins);
+    undo.push(await openLocalDoor(http.server, settings.host, port));
     writeRunInfo(home, { pid: process.pid, port, url: origins.main, token: access.terminalToken });
     undo.push(() => removeRunInfo(home));
 
-    let closing: Promise<void> | null = null;
     const close = async () => {
       const closed = http.close();
       for (const step of undo.toReversed()) step();
       await closed;
+      letGo();
     };
     return { url: origins.main, pairingLink: () => access.port.invite().link, connections: hub.count, close: () => (closing ??= close()) };
   } catch (error) {
     for (const step of undo.toReversed()) step();
+    letGo();
     throw error;
   }
 }

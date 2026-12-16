@@ -16,7 +16,8 @@ describe('who receives each event', () => {
     const { server, task } = await withTwoClients();
     const [one, other] = [await server.pair('One'), await server.pair('Other')];
     const [first, second, stranger] = [await server.connect(one.token), await server.connect(one.token), await server.connect(other.token)];
-    const answer = await first.call('changeTaskClient', { taskId: task.id, companyId: 'globex' });
+    const draftId = await server.ask<string>('openNewTaskWindow', { draft: { companyId: 'acme', title: 'Write me' } });
+    const answer = await first.call('finishNewTaskWindow', { draftId, taskId: task.id });
     expect(answer.ok).toBe(true);
     await vi.waitFor(() => expect([first, second, stranger].map((connection) => connection.eventsOf('state-changed').length)).toEqual([1, 1, 1]));
     expect([first, second, stranger].map((connection) => connection.eventsOf('task-created').length)).toEqual([1, 1, 0]);

@@ -82,7 +82,7 @@ export function createConnection({ open, wait }: Deps): ServerConnection {
   };
 
   const welcome = (info: ServerInfo) => {
-    const isBack = state === 'lost';
+    const isBack = server !== null;
     const isNewVersion = server !== null && server.version !== info.version;
     server = info;
     attempt = 0;
@@ -197,7 +197,7 @@ export function createConnection({ open, wait }: Deps): ServerConnection {
     },
     tryNow: () => {
       if (state === 'connected') checkAnswer();
-      else if (state !== 'not-allowed') {
+      else {
         cancelWait?.();
         void connect();
       }

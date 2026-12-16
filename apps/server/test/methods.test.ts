@@ -28,7 +28,7 @@ describe('every method', () => {
   });
 
   it('refuses a missing, a wrong and an unknown argument, and changes no file', async () => {
-    const before = filesWithContent(server.home.paths.companiesDir);
+    const before = filesWithContent(server.home.paths.home);
     for (const name of METHOD_NAMES) {
       expect(await codeOf(name, { invented: 1 }), `${name} with an unknown argument`).toBe('INVALID_PARAMS');
       const required = methods[name].args.filter(({ schema }) => !schema.safeParse(undefined).success);
@@ -40,7 +40,7 @@ describe('every method', () => {
         expect(!answer.ok && answer.error.issues?.some(({ path }) => path.split('.')[0] === argument), `${name} with a wrong ${argument}`).toBe(true);
       }
     }
-    expect(filesWithContent(server.home.paths.companiesDir)).toEqual(before);
+    expect(filesWithContent(server.home.paths.home)).toEqual(before);
   });
 
   it('is answered by something: none is waiting for its phase', async () => {

@@ -88,7 +88,7 @@ export function createDispatch({ api, exists, onWrite, log, logBug }: DispatchDe
     const tell = () => {
       if (!methods[method].repeat && !TELLS_NOBODY.has(method)) onWrite();
     };
-    return runAs(caller, () => handler(...parsed.values)).then(
+    return runAs({ ...caller, method }, () => handler(...parsed.values)).then(
       (result): Answer => {
         tell();
         return { ok: true, result };

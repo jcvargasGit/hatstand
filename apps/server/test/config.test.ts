@@ -57,6 +57,11 @@ describe('the folders of the apps', () => {
     expect(() => read({ HATSTAND_HOME: '~/link/new' })).toThrow(/Choose another folder/);
   });
 
+  it.runIf(process.platform === 'darwin')('are refused when their letters are written in another case, which is the same folder on a Mac', () => {
+    mkdirSync(join(user, '.hatstand'));
+    expect(() => read({ HATSTAND_HOME: '~/.Hatstand' })).toThrow(/Choose another folder/);
+  });
+
   it('take the real one when the person says so, and never the one of development', () => {
     expect(read({ HATSTAND_HOME: '~/.hatstand', HATSTAND_REAL_DATA: '1' }).realData).toBe(true);
     expect(() => read({ HATSTAND_HOME: '~/.hatstand-dev', HATSTAND_REAL_DATA: '1' })).toThrow(/hatstand-dev/);

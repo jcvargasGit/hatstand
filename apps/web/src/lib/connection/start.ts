@@ -23,6 +23,8 @@ export function connectToServer(): ServerConnection {
   const protect = protectOnReturn();
   connection.onState((state) => {
     if (state !== 'connected') return;
+    // The address of the link that pairs, which is not a page. It also takes the code away from the address.
+    if (location.pathname === '/pair') history.replaceState(null, '', '/');
     pendingSaves.retry();
     void api.computerFeatures().then(learnFeatures, () => undefined);
   });
@@ -32,6 +34,10 @@ export function connectToServer(): ServerConnection {
     if (document.visibilityState !== 'visible') return;
     connection.tryNow();
     if (connection.state() === 'connected') protect();
+  });
+  // Another tab of this browser was paired.
+  window.addEventListener('storage', () => {
+    if (connection.state() === 'not-allowed') connection.tryNow();
   });
   window.addEventListener('online', () => connection.tryNow());
   ignoreDroppedFiles();

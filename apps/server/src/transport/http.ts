@@ -21,7 +21,9 @@ export function createHttp({ origins, access, dispatch, webApp }: HttpDeps): Fas
     void reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer');
     if (!origins().allowsHost(request.headers.host)) return reply.code(421).type('text/plain').send('This is not an address of Hatstand.\n');
     const { origin } = request.headers;
-    if (origin === undefined || !request.url.startsWith('/api/')) return undefined;
+    // The route that was found, because an address can be written in more than one way.
+    const isApi = [request.url, request.routeOptions.url].some((url) => url?.startsWith('/api/'));
+    if (origin === undefined || !isApi) return undefined;
     if (!origins().allowsOrigin(origin)) return refuse(reply, { code: 'REFUSED', message: 'This page cannot use Hatstand.' }, 403);
     void reply.header('Access-Control-Allow-Origin', origin).header('Vary', 'Origin');
     return undefined;

@@ -1,4 +1,5 @@
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openConnection, startTestServer, stopServers, type TestServer } from './helpers/server';
 
@@ -112,5 +113,28 @@ describe('calling over HTTP', () => {
     const status = await new Promise((resolve) => request({ host: '127.0.0.1', port, path: '/docs', headers: { host: 'evil.example.com' } }, (response) => resolve(response.statusCode)).end());
     expect(status).toBe(421);
     expect((await fetch(`${server.url}/docs`)).status).toBe(200);
+  });
+});
+
+describe('an address written in another way', () => {
+  it('does not avoid the check of the origin', async () => {
+    const server = await startTestServer();
+    const { port } = new URL(server.url);
+    const status = await new Promise((resolve) => {
+      request({ host: '127.0.0.1', port, method: 'POST', path: '/%61pi/v1/getSnapshot', headers: { authorization: `Bearer ${server.token}`, origin: 'https://evil.example.com', 'content-type': 'application/json' } }, (response) => resolve(response.statusCode)).end('{}');
+    });
+    expect(status).toBe(403);
+  });
+
+  it('is answered and closed when it is not an address, so the server can still stop', async () => {
+    const server = await startTestServer();
+    const { host, port } = new URL(server.url);
+    const socket = connect(Number(port), '127.0.0.1');
+    const answer = await new Promise<string>((resolve) => {
+      socket.once('data', (data) => resolve(String(data)));
+      socket.write(`GET // HTTP/1.1\r\nHost: ${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nOrigin: https://evil.example.com\r\n\r\n`);
+    });
+    expect(answer).toContain('400');
+    await server.stop();
   });
 });

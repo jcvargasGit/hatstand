@@ -34,7 +34,7 @@ export function openLink(url: string): void {
 
 export const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(text);
 
-export type LeavingReason = 'unsaved-text' | 'note-conflict' | 'terminal';
+export type LeavingReason = 'unsaved-text' | 'open-text' | 'note-conflict' | 'terminal';
 const reasons = new Set<LeavingReason>();
 const ask = (event: BeforeUnloadEvent) => event.preventDefault();
 
@@ -44,6 +44,21 @@ export function askBeforeLeaving(reason: LeavingReason, on: boolean): void {
   else reasons.delete(reason);
   if (reasons.size > 0) window.addEventListener('beforeunload', ask);
   else window.removeEventListener('beforeunload', ask);
+}
+
+let openTexts = 0;
+
+/** Asks before the tab closes while a field has text that is not saved. Gives back what lets it close. */
+export function holdPage(): () => void {
+  let isHeld = true;
+  openTexts += 1;
+  askBeforeLeaving('open-text', true);
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    openTexts -= 1;
+    askBeforeLeaving('open-text', openTexts > 0);
+  };
 }
 
 /** The shortcut of New task opens a window of the browser, so a browser does not offer it. */
@@ -57,7 +72,7 @@ const openedDrafts = (): string[] => JSON.parse(sessionStorage.getItem(OPENED) ?
 const rememberDraft = (draftId: string) => sessionStorage.setItem(OPENED, JSON.stringify([...openedDrafts(), draftId].slice(-20)));
 
 /** Every tab hears that a task was created, and only the one that opened its form shows it. */
-export const openedHere = (draftId: string | undefined): boolean => draftId === undefined || openedDrafts().includes(draftId);
+export const openedHere = (draftId: string): boolean => openedDrafts().includes(draftId);
 
 /** A tab for a task being written. In a browser it opens at once, because a tab that opens after a wait is blocked. */
 export async function openDraftTab(saveDraft: () => Promise<string>, addressOfDraft: (draftId: string) => string): Promise<void> {

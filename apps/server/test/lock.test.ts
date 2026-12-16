@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { folderLockFile, takeFolder } from '../src/core/folder-lock';
 import { makeHome, type TestHome } from './helpers/home';
 import { startTestServer, stopServers } from './helpers/server';
@@ -41,6 +41,20 @@ describe('one program on a data folder', () => {
     takeFolder(home.paths.home)();
   });
 
+  it('knows its lock after the computer changes its time zone', () => {
+    const letGo = takeFolder(home.paths.home);
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    expect(() => takeFolder(home.paths.home)).toThrow(/already running/);
+    vi.unstubAllEnvs();
+    letGo();
+  });
+
+  it('does not start when it cannot know who has the folder', () => {
+    vi.stubEnv('PATH', '');
+    expect(() => takeFolder(home.paths.home)).toThrow(/needs the command "ps"/);
+    vi.unstubAllEnvs();
+  });
+
   it('takes the place of a lock that cannot be read', () => {
     writeHolder('broken');
     takeFolder(home.paths.home)();
@@ -51,6 +65,23 @@ describe('one program on a data folder', () => {
     writeHolder({ pid: 1, startedAt: 'now' });
     letGo();
     expect(readFileSync(folderLockFile(home.paths.home), 'utf8')).toContain('"pid":1');
+  });
+
+  it('keeps the folder until the server closed, and starts nothing meanwhile', async () => {
+    const server = await startTestServer({ home });
+    const connection = await server.connect();
+    connection.socket.pause();
+    const stopping = server.stop();
+    expect(() => takeFolder(home.paths.home)).toThrow(/already running/);
+    await stopping;
+    takeFolder(home.paths.home)();
+  });
+
+  it('answers the commands of the terminal also when it listens at another address', async () => {
+    const server = await startTestServer({ home, settings: { host: '::1' } });
+    expect((await server.call('getSnapshot')).ok).toBe(true);
+    await server.stop();
+    await expect(fetch(server.url)).rejects.toThrow();
   });
 
   it('refuses a second server before it changes anything', async () => {

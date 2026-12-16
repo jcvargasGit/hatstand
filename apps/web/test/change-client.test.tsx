@@ -18,7 +18,7 @@ const choose = (name: string) => userEvent.selectOptions(screen.getByLabelText('
 
 beforeEach(() => {
   invoke.mockReset();
-  invoke.mockResolvedValue({ task, change: 'move' });
+  invoke.mockResolvedValue({ task: { ...task, companyId: 'globex' }, change: 'move' });
   onChanged.mockClear();
   window.hatstand = { invoke, on: () => () => {} } as unknown as Bridge;
 });
@@ -35,6 +35,7 @@ describe('changing the client of a task', () => {
     expect(invoke).toHaveBeenCalledExactlyOnceWith('changeTaskClient', 't', 'globex');
     expect(onChanged).toHaveBeenCalledOnce();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(window.location.pathname).toBe('/c/globex/tasks/t');
   });
 
   it('offers a copy of a task that was started', async () => {

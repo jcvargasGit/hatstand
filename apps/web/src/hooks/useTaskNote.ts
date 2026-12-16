@@ -3,6 +3,7 @@ import { api, errorMessage } from '../lib/api';
 import { CallFailed } from '../lib/connection/call-failed';
 import { noteConflicts, type NoteConflict } from '../lib/connection/note-conflicts';
 import { saveText } from '../lib/connection/pending-saves';
+import { holdPage } from '../lib/platform/platform';
 
 const SAVE_DELAY_MS = 500;
 
@@ -25,6 +26,7 @@ export function useTaskNote(taskId: string): TaskNoteState {
   const unsaved = useRef<string | null>(null);
   /** The note the server had when this page last read or saved it. */
   const known = useRef<string | undefined>(undefined);
+  const release = useRef<(() => void) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const flush = useCallback(() => {
@@ -41,15 +43,22 @@ export function useTaskNote(taskId: string): TaskNoteState {
         noteConflicts.add(taskId, { mine: note, theirs: await api.readTaskNote(taskId) });
       }
     };
-    saveText(`note of ${taskId}`, save).then(
-      () => setError(null),
-      (caught: unknown) => setError(errorMessage(caught)),
-    );
+    saveText(`note of ${taskId}`, save)
+      .then(
+        () => setError(null),
+        (caught: unknown) => setError(errorMessage(caught)),
+      )
+      .finally(() => {
+        if (unsaved.current !== null) return;
+        release.current?.();
+        release.current = null;
+      });
   }, [taskId]);
 
   const change = useCallback(
     (note: string) => {
       unsaved.current = note;
+      release.current ??= holdPage();
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, SAVE_DELAY_MS);
     },

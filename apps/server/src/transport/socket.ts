@@ -1,7 +1,7 @@
 // The WebSocket: calls from the page, and events to it. Everything is checked before the connection opens.
 import { STATUS_CODES, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { clientMessageSchema, MAX_MESSAGE_BYTES } from '@hatstand/contract/protocol';
 import type { Access } from '../security/access';
 import type { Origins } from '../security/origins';
@@ -34,6 +34,8 @@ export function acceptSockets(server: Server, { origins, access, dispatch, hub, 
     // A message that is too large, or cut. The library closes the connection after this.
     socket.on('error', () => {});
     socket.on('message', (data) => {
+      // A device that was removed can still send until its side closes.
+      if (socket.readyState !== WebSocket.OPEN) return;
       const message = readMessage(data);
       if (!message?.success) {
         socket.close(1008, 'This message is not one of Hatstand.');
@@ -55,7 +57,8 @@ export function acceptSockets(server: Server, { origins, access, dispatch, hub, 
     socket.on('error', () => socket.destroy());
     const { host, origin } = request.headers;
     if (!origins().allowsHost(host)) return refuseUpgrade(socket, 421);
-    const url = new URL(request.url ?? '/', origins().main);
+    const url = URL.parse(request.url ?? '/', origins().main);
+    if (!url) return refuseUpgrade(socket, 400);
     if (url.pathname !== '/api/socket') return refuseUpgrade(socket, 404);
     if (!origins().allowsOrigin(origin)) return refuseUpgrade(socket, 403);
     const deviceId = access.useTicket(url.searchParams.get('ticket'));

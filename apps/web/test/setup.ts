@@ -4,4 +4,5 @@ import { vi } from 'vitest';
 vi.mock('../src/lib/connection/connect', () => ({
   serverConnection: () => ({ server: () => ({ version: '1', local: true }) }),
   onReconnected: () => () => {},
+  requireConnection: () => {},
 }));

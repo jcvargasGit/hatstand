@@ -33,12 +33,13 @@ export function createAccess({ devices, pairingAddress, currentDevice, onRemoved
   const port: DevicePort = {
     list: (): DeviceInfo[] => devices.list().map((device) => ({ ...device, current: device.id === currentDevice() })),
     invite: (): PairingInvite => {
-      const { code, expiresAt } = codes.issue();
+      const { code, expiresAt } = codes.issue(currentDevice());
       // After #, so a browser never sends it and it reaches no log.
       return { code, expiresAt, link: `${pairingAddress()}/pair#${code}` };
     },
     remove: (deviceId) => {
       if (!devices.remove(deviceId)) throw new HatstandError('NOT_FOUND', 'This device is no longer in the list.');
+      codes.cancelOf(deviceId);
       onRemoved(deviceId);
     },
   };

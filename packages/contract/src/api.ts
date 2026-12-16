@@ -176,8 +176,11 @@ export type SearchReport = { results: SearchResult[]; partial: boolean };
 export type DeviceInfo = { id: string; name: string; createdAt: string; lastUsedAt: string; current: boolean };
 export type PairingInvite = { code: string; link: string; expiresAt: string };
 
-/** Positions count every character the terminal wrote. `text` goes from `start` to `end`. */
-export type SessionOutput = { text: string; start: number; end: number };
+/**
+ * Positions count every character the terminal wrote since the server started. `text` goes from `start` to `end`.
+ * `run` changes when the server starts again, and then the positions of before mean nothing.
+ */
+export type SessionOutput = { text: string; start: number; end: number; run: string };
 
 export type ClientFile = {
   path: string;
@@ -405,7 +408,7 @@ export type HatstandEvents = {
   'session-data': { sessionId: string; data: string; end: number };
   'state-changed': null;
   /** A task was created in a window of its own, or arrived in another client, for the main window to select. `draftId` says which window. */
-  'task-created': { taskId: string; companyId: string; draftId?: string };
+  'task-created': { taskId: string; companyId: string; draftId: string };
   'clone-progress': CloneProgress & { companyId: string };
 };
 

@@ -83,11 +83,16 @@ type Connection = Bridge & {
 
 `lib/connection/pending-saves.ts` keeps the text that could not be saved, outside the components, so it survives leaving a screen. The newest text of each field wins. It is saved in order when the connection returns, and while something waits, closing the page asks first.
 
-It covers the texts that save by themselves: the note of a task, the draft of a new task (in the page and in its tab), the note of a key, and the title and description of a task. These are the only changes sent again, because saving the same text twice does nothing.
+It covers the texts that save by themselves: the note of a task, the draft of a new task (in the page and in its tab), the note of a key, and the title and description of a task. These are the only changes sent again, because saving the same text twice does nothing. A draft that does not know its id is found by the key of its form, so it is never two.
+
+- A title or a description that waits shows on every screen, also after you leave and come back.
+- A field shows what is saved until you write in it. Leaving a field saves only what you wrote, so a text that got old in one tab never takes the place of a newer one.
+- While a field has text that is not saved, closing the page asks first.
+- What has several steps, such as creating a task and starting its session, is refused while there is no connection. It never finishes later by itself.
 
 ### Terminals
 
-When the connection returns, the terminal asks for the text after the last position it has. If the server no longer keeps it, the terminal is cleared and filled again. Then it sends its size. While lost, it takes no keys and says “Not connected”. A key with no answer is not sent again.
+When the connection returns, the terminal asks for the text after the last position it has. If the server no longer keeps it, or started again since then (`run` in the answer), the terminal is cleared and filled again. A session that is resumed starts with the last size of its terminal. Then it sends its size. While lost, it takes no keys and says “Not connected”. A key with no answer is not sent again.
 
 When no terminal is on the page, the connection sends `unwatch`.
 
@@ -156,7 +161,8 @@ The screens use these as functions of `lib/platform`, and not as one object, so 
 | Keep the computer awake | The server | The same, and the text says it is the computer of the server |
 | Update the macOS app | Hidden | Hidden |
 
-- Every tab of a device hears that a task was created. `task-created` says the draft, and only the tab that opened it shows the task.
+- Every tab of a device hears that the task of a New task tab was created. `task-created` says the draft, and only the tab that opened it shows the task.
+- Changing the client of a task moves only the tab that did it.
 - The New task tab opens empty on the click and receives its address after the draft is saved. A browser blocks a tab that opens later.
 - The texts that say “this computer” or “while Hatstand is open” say what is true now: the computer of the server, and while the server runs.
 - A file dropped outside a place that takes files does nothing. Otherwise the browser would open it instead of Hatstand.
@@ -185,8 +191,8 @@ Off in a browser until you turn them on in **Settings**, because the browser nee
 
 ## Other devices
 
-- **Pair:** write the code, or open the link, and give the device a name.
-- **Devices**, in Settings: the list, which one is this, when each was used, and **Remove**.
+- **Pair:** write the code, or open the link, and give the device a name. A device that lost its access pairs again on the same page, and saves then what was waiting.
+- **Devices**, in Settings: the list, which one is this, when each was used, and **Remove**. A device that was removed is not heard any more, and the codes it made stop working.
 - **Add a device:** shows a new code.
 - **A note that changed in two places:** `saveTaskNote` can carry the text that the page read. If the note is another one now, the server answers `CONFLICT` and you choose which one to keep.
 - **The same terminal on two devices:** its size follows the one that typed last. The server says the size with `session-size`, and the other shows it with a scroll.

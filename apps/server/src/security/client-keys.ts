@@ -8,14 +8,18 @@ import type { Keyring } from './keyring';
 
 const purposeOf = (companyId: string) => `hatstand keys of ${companyId}`;
 
-/** The keys of each client as the server keeps them. It never changes secrets.enc, the file of the Electron app. */
-export function clientKeys(paths: DataPaths, keyring: Keyring): SecretVault {
-  const onlyInElectron = (companyId: string) => !existsSync(paths.sealedKeysFile(companyId)) && existsSync(paths.secretsFile(companyId));
+/**
+ * The keys of each client as the server keeps them. It never changes secrets.enc, the file of the Electron app.
+ * While that file is there the client is closed for everybody except the command that moves its keys, also when some already arrived.
+ * So a move that was cut never looks like a client with fewer keys.
+ */
+export function clientKeys(paths: DataPaths, keyring: Keyring, isMove: () => boolean): SecretVault {
+  const isInElectron = (companyId: string) => existsSync(paths.secretsFile(companyId));
   const refuseElectronFile = (companyId: string) => {
-    if (onlyInElectron(companyId)) throw new HatstandError('KEYS_LOCKED', 'The keys of this client are still in the desktop app. Bring them over first. See "The real data" in specs/001-monorepo-and-server.md.');
+    if (isInElectron(companyId) && !isMove()) throw new HatstandError('KEYS_LOCKED', 'The keys of this client are still in the desktop app. Bring them over first. See "The real data" in specs/001-monorepo-and-server.md.');
   };
   return {
-    isOpen: (companyId) => !onlyInElectron(companyId) && (keyring.isOpen() || !existsSync(paths.sealedKeysFile(companyId))),
+    isOpen: (companyId) => !isInElectron(companyId) && (keyring.isOpen() || !existsSync(paths.sealedKeysFile(companyId))),
     prepare: async (companyId) => {
       refuseElectronFile(companyId);
       await keyring.prepare();

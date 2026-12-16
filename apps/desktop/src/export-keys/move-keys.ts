@@ -1,6 +1,8 @@
 // Brings the keys that the Electron app sealed to the running server. It never prints a value.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
+import { methods } from '@hatstand/contract/methods/index';
 import { answerSchema } from '@hatstand/contract/protocol';
 
 type Server = { port: number; token: string };
@@ -12,14 +14,25 @@ type MoveOptions = {
 };
 
 const SEALED_BY_ELECTRON = 'secrets.enc';
-/** The name while its keys are on their way, so a move that was cut can go on. */
-const MOVING = 'secrets.enc.moving';
 const KEPT = 'secrets.enc.electron-backup';
 
-function readServer(home: string): Server {
+/** When a process started, as the server writes it in its lock. Another process can have the number of one that is gone. */
+function processStart(pid: number): string | null {
   try {
-    const { port, token } = JSON.parse(readFileSync(join(home, 'run', 'server.json'), 'utf8')) as Partial<Server>;
-    if (typeof port === 'number' && typeof token === 'string') return { port, token };
+    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** The server that has the folder now. A server that was killed leaves its files, and another program could have its port. */
+function readServer(home: string): Server {
+  const read = (name: string): unknown => JSON.parse(readFileSync(join(home, 'run', name), 'utf8'));
+  try {
+    const { port, token, pid } = read('server.json') as Partial<Server & { pid: number }>;
+    const lock = read('server.lock') as { pid?: number; startedAt?: string };
+    const isRunning = typeof pid === 'number' && lock.pid === pid && processStart(pid) === lock.startedAt;
+    if (isRunning && typeof port === 'number' && typeof token === 'string') return { port, token };
   } catch {
     // The reason is the same for a missing file and a broken one.
   }
@@ -42,31 +55,40 @@ function readKeys(file: string, decrypt: MoveOptions['decrypt']): [string, strin
   return entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string');
 }
 
-/** Moves the keys of every client, and says how many clients failed. */
+/** Why the server would refuse this key, found before any of them is sent. */
+function assertAccepted(args: Record<string, unknown>): void {
+  for (const { name, schema } of methods.setSecret.args) {
+    if (!schema.safeParse(args[name]).success) throw new Error(`The server does not accept the key ${String(args.name)}. Nothing was moved.`);
+  }
+}
+
+/**
+ * Moves the keys of every client, and says how many clients failed. The server keeps a client closed while the old file has
+ * its name, so a move that was cut can run again and nobody sees only part of the keys.
+ */
 export async function moveKeys({ home, decrypt, say }: MoveOptions): Promise<number> {
   const server = readServer(home);
   const companies = join(home, 'companies');
-  const waiting = existsSync(companies) ? readdirSync(companies).filter((id) => [SEALED_BY_ELECTRON, MOVING].some((name) => existsSync(join(companies, id, name)))) : [];
+  const waiting = existsSync(companies) ? readdirSync(companies).filter((id) => existsSync(join(companies, id, SEALED_BY_ELECTRON))) : [];
   if (waiting.length === 0) say('No client has keys of the Electron app.');
 
   let failed = 0;
   for (const companyId of waiting) {
     const inClient = (name: string) => join(companies, companyId, name);
-    const [from, moving] = [inClient(SEALED_BY_ELECTRON), inClient(MOVING)];
-    let isMoving = existsSync(moving);
     try {
-      const keys = readKeys(isMoving ? moving : from, decrypt);
-      // The server refuses to write keys next to the ones of Electron, so nobody loses them by mistake.
-      if (!isMoving) renameSync(from, moving);
-      isMoving = true;
-      for (const [name, value] of keys) await call(server, 'setSecret', { companyId, name, value });
-      renameSync(moving, inClient(KEPT));
+      const keys = readKeys(inClient(SEALED_BY_ELECTRON), decrypt).map(([name, value]) => ({ companyId, name, value }));
+      keys.forEach(assertAccepted);
+      for (const key of keys) await call(server, 'setSecret', key);
+      renameSync(inClient(SEALED_BY_ELECTRON), inClient(KEPT));
       say(`${companyId}: ${keys.length} moved`);
     } catch (error) {
       failed += 1;
-      if (isMoving) renameSync(moving, from);
       say(`${companyId}: not moved. ${error instanceof Error ? error.message : 'Unknown reason.'}`);
     }
+  }
+  if (failed < waiting.length) {
+    await call(server, 'refreshProtection', {});
+    say('Reload the pages of Hatstand that are open.');
   }
   return failed;
 }

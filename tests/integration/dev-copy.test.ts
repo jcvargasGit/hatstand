@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,9 +18,9 @@ afterEach(() => {
 
 describe('copying real data for development', () => {
   const script = resolve(__dirname, '../../scripts/dev-sync.mjs');
-  const sync = () => execFileSync(process.execPath, [script, '--force'], { encoding: 'utf8', env: { HOME: root, PATH: process.env.PATH } });
+  const sync = () => execFileSync(process.execPath, [script], { encoding: 'utf8', env: { HOME: root, PATH: process.env.PATH } });
   const realTask = () => join(root, '.hatstand/companies/acme/tasks/t1.json');
-  const copiedTask = () => join(root, '.hatstand-dev/companies/acme/tasks/t1.json');
+  const copiedTask = () => join(root, '.hatstand-server-dev/companies/acme/tasks/t1.json');
   const worktree = { projectId: 'api', path: '/real/worktree', branch: 'hatstand/t1' };
 
   beforeEach(() => {
@@ -36,16 +36,16 @@ describe('copying real data for development', () => {
 
   it('brings clients, keys and tasks', () => {
     expect(sync()).toContain('Copied 1 clients and 1 tasks');
-    expect(readFileSync(join(root, '.hatstand-dev/companies/acme/company.yaml'), 'utf8')).toBe('id: acme\n');
-    expect(readFileSync(join(root, '.hatstand-dev/companies/acme/secrets.enc'), 'utf8')).toBe('sealed');
-    expect(existsSync(join(root, '.hatstand-dev/preferences.yaml'))).toBe(true);
+    expect(readFileSync(join(root, '.hatstand-server-dev/companies/acme/company.yaml'), 'utf8')).toBe('id: acme\n');
+    expect(readFileSync(join(root, '.hatstand-server-dev/companies/acme/secrets.enc'), 'utf8')).toBe('sealed');
+    expect(existsSync(join(root, '.hatstand-server-dev/preferences.yaml'))).toBe(true);
   });
 
   it('leaves out what could reach real sessions or worktrees', () => {
     sync();
     expect(JSON.parse(readFileSync(copiedTask(), 'utf8'))).toEqual({ id: 't1', isolated: true, worktrees: [] });
-    expect(existsSync(join(root, '.hatstand-dev/sessions'))).toBe(false);
-    expect(existsSync(join(root, '.hatstand-dev/worktrees'))).toBe(false);
+    expect(existsSync(join(root, '.hatstand-server-dev/sessions'))).toBe(false);
+    expect(existsSync(join(root, '.hatstand-server-dev/worktrees'))).toBe(false);
   });
 
   it('never changes the real data', () => {
@@ -55,31 +55,33 @@ describe('copying real data for development', () => {
     expect(existsSync(join(root, '.hatstand/worktrees/acme/t1'))).toBe(true);
   });
 
-  it('replaces the previous copy and removes its old sessions, keeping the window settings', () => {
-    mkdirSync(join(root, '.hatstand-dev/companies/old'), { recursive: true });
-    mkdirSync(join(root, '.hatstand-dev/sessions'));
-    mkdirSync(join(root, '.hatstand-dev/electron'));
+  it('replaces the previous copy and removes its old sessions, keeping the devices that were paired', () => {
+    mkdirSync(join(root, '.hatstand-server-dev/companies/old'), { recursive: true });
+    mkdirSync(join(root, '.hatstand-server-dev/sessions'));
+    mkdirSync(join(root, '.hatstand-server-dev/server'));
     sync();
-    expect(existsSync(join(root, '.hatstand-dev/companies/old'))).toBe(false);
-    expect(existsSync(join(root, '.hatstand-dev/sessions'))).toBe(false);
-    expect(existsSync(join(root, '.hatstand-dev/electron'))).toBe(true);
+    expect(existsSync(join(root, '.hatstand-server-dev/companies/old'))).toBe(false);
+    expect(existsSync(join(root, '.hatstand-server-dev/sessions'))).toBe(false);
+    expect(existsSync(join(root, '.hatstand-server-dev/server'))).toBe(true);
   });
 
-  it('refuses while a development copy is open', () => {
-    const open = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'electron-vite.js', 'dev'], { stdio: 'ignore' });
-    try {
-      const run = () => execFileSync(process.execPath, [script], { stdio: 'pipe', env: { HOME: root, PATH: process.env.PATH } });
-      expect(run).toThrow(/Close it/);
-      expect(existsSync(join(root, '.hatstand-dev'))).toBe(false);
-    } finally {
-      open.kill();
-    }
+  it('refuses while a server uses the copy', () => {
+    mkdirSync(join(root, '.hatstand-server-dev/run'), { recursive: true });
+    writeFileSync(join(root, '.hatstand-server-dev/run/server.lock'), JSON.stringify({ pid: process.pid }));
+    expect(sync).toThrow(/Stop it/);
+    expect(existsSync(copiedTask())).toBe(false);
+  });
+
+  it('leaves out the keys that only the server of the real folder can open', () => {
+    writeFileSync(join(root, '.hatstand/companies/acme/secrets.v2.enc'), 'sealed');
+    sync();
+    expect(existsSync(join(root, '.hatstand-server-dev/companies/acme/secrets.v2.enc'))).toBe(false);
   });
 
   it('says so when there is nothing to copy', () => {
     rmSync(join(root, '.hatstand'), { recursive: true });
     expect(sync).toThrow();
-    expect(existsSync(join(root, '.hatstand-dev'))).toBe(false);
+    expect(existsSync(join(root, '.hatstand-server-dev'))).toBe(false);
   });
 });
 

@@ -4,6 +4,7 @@ import type { Task } from '@hatstand/contract/schemas';
 import { clientChangeMessage, clientChangeOf } from '@hatstand/contract/task-client';
 import { useAction } from '../hooks/useAction';
 import { api } from '../lib/api';
+import { navigation } from '../lib/navigation/history';
 
 type ChangeClientProps = {
   snapshot: Pick<Snapshot, 'companies' | 'sessions'>;
@@ -40,9 +41,10 @@ export function ChangeClient({ snapshot, task, onChanged }: ChangeClientProps) {
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                await api.changeTaskClient(task.id, chosen.id);
+                const { task: changed } = await api.changeTaskClient(task.id, chosen.id);
                 setChosenId(null);
                 await onChanged();
+                if (changed.status !== 'idea') navigation.go({ kind: 'task', companyId: changed.companyId, taskId: changed.id });
               })
             }
           >

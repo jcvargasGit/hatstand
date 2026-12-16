@@ -8,7 +8,8 @@ const server = resolve(root, 'apps/server');
 const [command = 'start', ...args] = process.argv.slice(2);
 
 const entries = { start: 'src/main.ts', sandbox: 'sandbox/main.ts' };
-if (command in entries && existsSync(resolve(root, 'apps/web/vite.config.ts'))) {
+// Where only the server is installed, there is nothing to build the web app with, and the server starts without it.
+if (command in entries && existsSync(resolve(root, 'apps/web/node_modules'))) {
   const { status } = spawnSync('pnpm', ['--filter', '@hatstand/web', 'build'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   if (status !== 0) {
     console.error('The web app could not be built.');

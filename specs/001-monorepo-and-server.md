@@ -121,7 +121,7 @@ Phase 1 changes each of these:
 | --- | --- |
 | `scripts/postinstall.mjs` | Split: node-pty in `apps/server/scripts`, the Electron download in `apps/desktop/scripts`. Installing only the server never looks for Electron |
 | `electron.vite.config.ts`, `electron-builder.yml` | Move to `apps/desktop`. Entries are named, the interface is read from `../web`, and the workspace packages are bundled |
-| `scripts/install-app.mjs`, `scripts/release.mjs`, `scripts/dev.mjs`, `scripts/dev-sandbox.mjs` | Run Electron through `@hatstand/desktop` |
+| `scripts/install-app.mjs`, `scripts/release.mjs`, `scripts/dev.mjs`, `scripts/dev-sandbox.mjs` | Run Electron through `@hatstand/desktop`. W4 removes the last one, because `pnpm server:sandbox` does its work |
 | `release.ts` | Receives the root of the repository, and not the folder of the app |
 | `tests/e2e/run.mjs` and its suites | Start `apps/desktop` |
 | `vitest.config.mts`, `tsconfig.json`, `.oxlintrc.json`, `.github/workflows`, `CLAUDE.md`, `docs/` | New folders |
@@ -190,7 +190,7 @@ HTTP ──────┘
 | `INVALID_PARAMS` | 400 | An argument is missing, wrong or unknown. Nothing ran |
 | `UNAUTHORIZED` | 401 | No token, or one that was removed |
 | `UNKNOWN_METHOD`, `NOT_FOUND` | 404 | No such method, client, task, session or guide |
-| `REFUSED` | 409 | Hatstand said no, with the message the screens show today |
+| `REFUSED` | 409. For the door it is 403 (another site) or 429 (too many wrong codes) | Hatstand said no, with the message the screens show today |
 | `CONFLICT` | 409 | The text changed in another place since you read it. Nothing was written |
 | `KEYS_LOCKED` | 423 | The call needs a key and the keys are closed. Nothing ran |
 | `NOT_MIGRATED` | 501 | The arguments are right, and the method is not connected yet. None is left after phase 6 |
@@ -220,6 +220,7 @@ On one connection, the service of message N is called before the service of mess
 | `notification` (new): `{ id, title, body, taskId? }` | Every connection. Sent when a session starts waiting for the person, and for the news of a review |
 | `task-created` | Every connection of the device that made the call |
 | `session-data` | The connections that read the output of that terminal, until they send `unwatch` or close |
+| `session-size` (new): `{ sessionId, cols, rows }` | The same connections as `session-data`, when the terminal changes its size |
 
 ### Keeping the connection healthy
 
@@ -346,7 +347,7 @@ The server listens on `127.0.0.1`.
 | An SSH tunnel | With nothing to install |
 | Your own proxy with a certificate | If you already have one |
 
-The address goes in `HATSTAND_ORIGINS`. An origin that is not of this computer must be `https`, and `HATSTAND_HOST` can be other than this computer only with one of those. Otherwise the server **refuses to start**. It is never to be opened to the public internet.
+The address goes in `HATSTAND_ORIGINS`. An origin that is not of this computer must be `https`, and `HATSTAND_HOST` can be other than this computer only with one of those. Otherwise the server **refuses to start**. It always listens at `127.0.0.1` too, for the commands of the terminal. It is never to be opened to the public internet.
 
 ### Other measures
 
@@ -395,7 +396,7 @@ The server looks at the computer when it starts. What is missing turns off only 
 
 - A wrong setting stops the start, with the reason.
 - `run/server.lock` is created when the server starts, with its process and start time. A second server on the same folder refuses to start. A lock whose process is gone is replaced.
-- On `SIGINT` or `SIGTERM`: stop listening, close the connections, stop the reviews, the sign-ins and the one-question runs, close the sessions, let the computer sleep, release the lock. It takes 10 seconds at most, and a second signal ends it at once.
+- On `SIGINT` or `SIGTERM`: stop listening, stop the reviews, the sign-ins and the one-question runs, close the sessions, let the computer sleep, close the connections, release the lock. So a page still hears how its sessions ended. It takes 10 seconds at most, and a second signal ends it at once.
 - A mistake outside a call is written in the log, and the server goes on, because one mistake must not stop the agents that work.
 
 ## Protecting the keys
@@ -423,7 +424,7 @@ A random **data key** encrypts the keys of every client, with AES-256-GCM. What 
 | `companies/<id>/secrets.v2.enc` | The keys of one client. Each write has a new nonce. The id of the client is authenticated, so a file copied to another client does not open |
 | `companies/<id>/keys.yaml` | What is not secret, as today. From now on it has the name of every key |
 
-`secrets.enc`, the file of Electron, is never changed by the server. A client that has only that one counts as closed, with the message that its keys must be brought over.
+`secrets.enc`, the file of Electron, is never changed by the server. While a client has that file it counts as closed, with the message that its keys must be brought over, also when part of them already arrived.
 
 A damaged file is an error and is left as it is.
 
@@ -503,9 +504,9 @@ The server takes over `~/.hatstand` in the same place, so the commit checks inst
 
 1. `pnpm server:backup --from <folder>` copies the folder, with `worktrees/`, which can hold work not saved in git. It compares every file and leaves a record of the copy. It refuses while a program holds the lock.
 2. The server accepts the real folder only with `HATSTAND_REAL_DATA=1` and that record. The copy must be in its place the first time. After that it can be moved.
-3. `pnpm desktop:export-keys` opens the keys of Electron without a window, and sends each one to the running server with `setSecret`. While they move, it is called `secrets.enc.moving`, so a move that was cut can go on. The old file ends as `secrets.enc.electron-backup`. The notes stay. The date of each key is the one of the move, and its last check starts over. The other way is to paste the keys again.
+3. `pnpm desktop:export-keys` opens the keys of Electron without a window, checks them all, and sends each one to the running server with `setSecret`, which the server accepts then only from the terminal. The old file ends as `secrets.enc.electron-backup`. Until then the client stays closed, so a move that was cut can run again. The notes stay. The date of each key is the one of the move, and its last check starts over. The other way is to paste the keys again.
 
-The name of the desktop app in `apps/desktop/package.json` stays `hatstand`, because the keychain keeps its key under that name.
+The `productName` in `apps/desktop/package.json` stays `hatstand`, because the keychain keeps its key under that name.
 
 The app already installed does not know about the lock, so it must be closed first. **An agent never runs these steps on the real folder.** They are tested with a made-up one.
 

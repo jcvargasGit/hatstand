@@ -64,7 +64,7 @@ Before phase 3, check the ids of existing clients against ClientId. The app only
 | `makeTask` | `tasks.ts` | `taskId`: TaskId<br>`setup`: `taskSetupSchema` | No |  |
 | `saveTaskDraft` | `tasks.ts` | `draftId`: TaskId or null<br>`form`: `newTaskDraftSchema` | No |  |
 | `updateTask` | `tasks.ts` | `taskId`: TaskId<br>`patch`: `taskPatchSchema` | No | `null` clears `archivedAt`, `boardLane` or `type`. |
-| `changeTaskClient` | `tasks.ts` | `taskId`: TaskId<br>`companyId`: ClientId | No | Sends `task-created`. |
+| `changeTaskClient` | `tasks.ts` | `taskId`: TaskId<br>`companyId`: ClientId | No | |
 | `linkTaskIssue` | `tasks.ts` | `taskId`: TaskId<br>`reference`: text 1–2,048 | No |  |
 | `unlinkTaskIssue` | `tasks.ts` | `taskId`: TaskId | No |  |
 | `deleteTask` | `tasks.ts` | `taskId`: TaskId | No | **Deletes**, with its subtasks and clean copies of the code. |

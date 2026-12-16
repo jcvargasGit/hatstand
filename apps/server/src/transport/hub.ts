@@ -8,6 +8,13 @@ import { currentCaller } from './caller';
 const PING_MS = 30_000;
 const JOIN_MS = 50;
 const MISSED_PINGS = 2;
+const GOODBYE_MS = 1000;
+
+/** Says goodbye, and does not wait for a page that never answers. */
+function shut(socket: WebSocket, code: number, reason: string): void {
+  socket.close(code, reason);
+  setTimeout(() => socket.terminate(), GOODBYE_MS).unref();
+}
 
 type Connection = { id: string; deviceId: string; local: boolean; socket: WebSocket; watching: Set<string>; missedPings: number; changed: NodeJS.Timeout | null };
 
@@ -83,12 +90,12 @@ export function createHub({ onAlive, pingMs = PING_MS }: { onAlive(deviceId: str
       connections.get(connectionId)?.watching.clear();
     },
     closeDevice(deviceId: string): void {
-      for (const connection of connections.values()) if (connection.deviceId === deviceId) connection.socket.close(DEVICE_REMOVED, 'This device was removed.');
+      for (const connection of connections.values()) if (connection.deviceId === deviceId) shut(connection.socket, DEVICE_REMOVED, 'This device was removed.');
     },
     closeAll(): void {
       clearInterval(ping);
       for (const connection of connections.values()) {
-        connection.socket.close(1001, 'The server is closing.');
+        shut(connection.socket, 1001, 'The server is closing.');
         remove(connection);
       }
     },

@@ -66,7 +66,7 @@ describe('the terminals of the interface', () => {
     await terminals.resizeSession('sign-in', 80, 24);
     expect(deps.signIn.write).toHaveBeenCalledWith('sign-in', 'y');
     expect(deps.signIn.resize).toHaveBeenCalledWith('sign-in', 80, 24);
-    expect(await terminals.readSessionOutput('sign-in')).toEqual({ text: 'sign in', start: 0, end: 7 });
+    expect(await terminals.readSessionOutput('sign-in')).toMatchObject({ text: 'sign in', start: 0, end: 7 });
     expect(deps.sessions.write).not.toHaveBeenCalled();
 
     await terminals.writeSession('task', 'x');

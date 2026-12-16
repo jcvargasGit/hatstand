@@ -1,5 +1,5 @@
 import { ArrowRight, ExternalLink, Play, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Snapshot } from '@hatstand/contract/api';
 import type { NewTaskDraft } from '@hatstand/contract/new-task-draft';
 import { hasWorkspace } from '@hatstand/contract/readiness';
@@ -8,6 +8,7 @@ import { useAction } from '../hooks/useAction';
 import { useDraftSaving } from '../hooks/useDraftSaving';
 import { usePlaybooks } from '../hooks/usePlaybooks';
 import { api } from '../lib/api';
+import { requireConnection } from '../lib/connection/connect';
 import { startDraft } from '../lib/new-task-draft';
 import { suggestions } from '../lib/suggestion-store';
 import { suggestedArea, suggestedGuide, type TaskChoices } from '../lib/task-form';
@@ -56,6 +57,14 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
     onDraftChange?.({ ...form, draftId: draftId ?? undefined });
   }, [form, draftId, onDraftChange]);
 
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+
   const change = (next: Partial<TaskChoices>) => {
     if (next.companyId !== undefined && next.companyId !== draft.companyId) {
       setDraft({ ...startDraft(snapshot, next.companyId), title: draft.title, description: draft.description });
@@ -89,17 +98,21 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
   const create = (startNow: boolean) =>
     run(async () => {
       if (!company || !draft.title.trim()) return;
+      requireConnection();
       const taskId = await save().catch((caught: unknown) => {
         saving.resume();
         throw caught;
       });
       suggestions.drop(suggestionKey);
       if (startNow) await api.startSession(taskId);
-      await onCreated(taskId, current.companyId);
+      // The person went to another page meanwhile, and stays there.
+      if (isOpen.current) await onCreated(taskId, current.companyId);
+      else await onChanged();
     });
 
   const discard = () =>
     run(async () => {
+      requireConnection();
       const savedId = await saving.stop();
       suggestions.drop(suggestionKey);
       if (savedId) await api.deleteTask(savedId);
@@ -115,7 +128,10 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
         </div>
         <div className="panel-actions">
           {onMoveToWindow && (
-            <button type="button" className="quiet" title="Keep writing in a window of its own. Nothing you wrote is lost." disabled={busy} onClick={() => void run(async () => onMoveToWindow(async () => ({ ...form, draftId: (await saving.flush()) ?? undefined })))}>
+            <button type="button" className="quiet" title="Keep writing in a window of its own. Nothing you wrote is lost." disabled={busy} onClick={() => void run(async () => {
+                requireConnection();
+                await onMoveToWindow(async () => ({ ...form, draftId: (await saving.flush()) ?? undefined }));
+              })}>
               <ExternalLink size={14} />
               Open in new window
             </button>

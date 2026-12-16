@@ -11,7 +11,7 @@ export function ConnectionGate({ connection, children }: ConnectionGateProps) {
   const { state, hasNewVersion, unsaved } = useConnection(connection);
 
   if (state === 'connecting') return <main className="loading">Connecting to Hatstand</main>;
-  if (state === 'not-allowed') return <PairPage />;
+  if (state === 'not-allowed') return <PairPage onPaired={connection.tryNow} />;
   return (
     <div className="connected">
       {state === 'lost' && (

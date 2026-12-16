@@ -80,6 +80,8 @@ export function dataPaths(home: string) {
     company,
     companyFile: (companyId: string) => join(company(companyId), 'company.yaml'),
     secretsFile: (companyId: string) => join(company(companyId), 'secrets.enc'),
+    /** What the keys of the Electron app are called after they moved to the server. */
+    movedSecretsFile: (companyId: string) => join(company(companyId), 'secrets.enc.electron-backup'),
     /** The keys of a client as the server keeps them. secrets.enc is the file of the Electron app. */
     sealedKeysFile: (companyId: string) => join(company(companyId), 'secrets.v2.enc'),
     keyDetailsFile: (companyId: string) => join(company(companyId), 'keys.yaml'),

@@ -92,6 +92,13 @@ describe('saving the New task form as a draft', () => {
     expect(backlog().map((task) => task.title)).toEqual(['A whole title']);
   });
 
+  it('finds its draft again when the answer with the id was lost', () => {
+    const id = saveTaskDraft(testHome.store, null, form({ suggestionKey: 'new-task-1' }));
+    expect(saveTaskDraft(testHome.store, null, form({ suggestionKey: 'new-task-1', title: 'More' }))).toBe(id);
+    expect(saveTaskDraft(testHome.store, null, form({ suggestionKey: 'new-task-2' }))).not.toBe(id);
+    expect(backlog()).toHaveLength(2);
+  });
+
   it('gives a draft without a title a placeholder, and remembers the person wrote none', () => {
     const id = saveTaskDraft(testHome.store, null, form({ title: '  ' })) as string;
     expect(testHome.store.findTask(id)).toMatchObject({ title: UNTITLED_DRAFT, draft: { untitled: true } });

@@ -65,7 +65,7 @@ describe('the backlog table', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Review the report' }));
     expect(within(details()!).getByLabelText('Title')).toHaveProperty('value', 'Review the report');
     expect(within(details()!).getByLabelText('Details')).toHaveProperty('value', '');
-    expect(api.updateTask).toHaveBeenCalledWith('one', { title: 'Fix the login', customTitle: true, description: 'Staging only\nSecond line more' });
+    expect(api.updateTask).toHaveBeenCalledWith('one', { description: 'Staging only\nSecond line more' });
   });
 
   it('keeps the details closed when using the controls of a row', async () => {
@@ -110,7 +110,7 @@ describe('the backlog table', () => {
     await userEvent.type(within(details()!).getByLabelText('Details'), 'Known so far');
     await userEvent.keyboard('{Escape}');
     expect(details()).toBeNull();
-    expect(api.updateTask).toHaveBeenCalledWith('two', { title: 'Review the report', customTitle: true, description: 'Known so far' });
+    expect(api.updateTask).toHaveBeenCalledWith('two', { description: 'Known so far' });
   });
 
   it('stays open on Escape while typing in the box for new work', async () => {

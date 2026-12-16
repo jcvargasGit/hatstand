@@ -1,21 +1,31 @@
-// Copies your real clients and tasks into the development data folder. Run "pnpm dev:sync".
+// Copies your real clients and tasks into the folder that the server uses for development. Run "pnpm dev:sync".
 // The real folder is only read. Sessions and worktrees stay out, so nothing done in
 // development can resume a real conversation or delete a real worktree.
-import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const COPIED = ['companies', 'accounts.yaml', 'preferences.yaml'];
 const CLEARED = ['sessions', 'run'];
 
 const real = join(homedir(), '.hatstand');
-const copy = join(homedir(), '.hatstand-dev');
+const copy = join(homedir(), '.hatstand-server-dev');
+/** Sealed for the server of the real folder, so nothing in the copy could open it. */
+const SEALED_ELSEWHERE = 'secrets.v2.enc';
 
 const stop = (message) => {
   console.error(message);
   process.exit(1);
 };
+
+function isInUse() {
+  try {
+    process.kill(JSON.parse(readFileSync(join(copy, 'run', 'server.lock'), 'utf8')).pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const folders = (path) => readdirSync(path, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 
@@ -25,13 +35,12 @@ const withoutWorktrees = (taskFile) => {
 };
 
 if (!existsSync(real)) stop(`There is nothing to copy: ${real} does not exist.`);
-const devIsOpen = spawnSync('pgrep', ['-f', 'electron-vite(\\.js)? (dev|preview)'], { stdio: 'ignore' }).status === 0;
-if (devIsOpen && !process.argv.includes('--force')) stop('A copy of Hatstand started with "pnpm dev" is open. Close it, then run this again.');
+if (isInUse()) stop(`A Hatstand server is using ${copy}. Stop it, then run this again.`);
 
 mkdirSync(copy, { recursive: true, mode: 0o700 });
 for (const name of [...COPIED, ...CLEARED]) rmSync(join(copy, name), { recursive: true, force: true });
 for (const name of COPIED) {
-  if (existsSync(join(real, name))) cpSync(join(real, name), join(copy, name), { recursive: true });
+  if (existsSync(join(real, name))) cpSync(join(real, name), join(copy, name), { recursive: true, filter: (path) => basename(path) !== SEALED_ELSEWHERE });
 }
 
 const companiesDir = join(copy, 'companies');
@@ -46,4 +55,4 @@ for (const company of companies) {
   }
 }
 
-console.log(`Copied ${companies.length} clients and ${tasks} tasks to ${copy}. Your real data was not changed.`);
+console.log(`Copied ${companies.length} clients and ${tasks} tasks to ${copy}. Your real data was not changed.\nOpen it with: pnpm server:start`);

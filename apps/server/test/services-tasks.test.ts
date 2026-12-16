@@ -135,8 +135,8 @@ describe('changing the client of a task', () => {
     return session;
   };
 
-  it('moves a task that was never started, and selects it in its new client', async () => {
-    const { tasks, emitted, stateChanges } = setup();
+  it('moves a task that was never started', async () => {
+    const { tasks, stateChanges } = setup();
     const task = home.store.createTask({ companyId: 'acme', title: 'Wrong client', projectIds: ['api'] });
     home.store.updateTask(task.id, { accountId: 'claude-default' });
 
@@ -146,7 +146,6 @@ describe('changing the client of a task', () => {
     expect(result.task).toMatchObject({ id: task.id, companyId: 'globex', number: 1, projectIds: [], accountId: 'claude-default' });
     expect(home.store.listTasks('acme')).toEqual([]);
     expect(stateChanges()).toBe(1);
-    expect(emitted).toContainEqual({ event: 'task-created', payload: { taskId: task.id, companyId: 'globex' } });
   });
 
   it('restarts the guide when the other client has it, and drops an agent only the first client can use', async () => {
@@ -180,7 +179,7 @@ describe('changing the client of a task', () => {
   });
 
   it('copies a task that has a session, and leaves the task and its session alone', async () => {
-    const { tasks, emitted } = setup();
+    const { tasks } = setup();
     const task = home.store.updateTask(home.store.createTask({ companyId: 'acme', title: 'Started', description: 'Details', projectIds: ['api'], checklist: ['One', 'Two'], priority: 'high' }).id, {
       status: 'doing',
       type: 'investigation',
@@ -202,7 +201,6 @@ describe('changing the client of a task', () => {
     expect(readFileSync(home.paths.taskFile('acme', task.id), 'utf8')).toBe(original);
     expect(home.store.readNotes(home.store.findTask(task.id))).toBe('agent notes');
     expect(home.store.readSession(session.id)).toMatchObject({ taskId: task.id, companyId: 'acme' });
-    expect(emitted).toContainEqual({ event: 'task-created', payload: { taskId: result.task.id, companyId: 'globex' } });
   });
 
   it('copies a task that has a copy of the code, without its issue, and keeps that copy', async () => {

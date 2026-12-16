@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasDraftText, type NewTaskDraft } from '@hatstand/contract/new-task-draft';
 import { api } from '../lib/api';
 import { saveText } from '../lib/connection/pending-saves';
+import { holdPage } from '../lib/platform/platform';
 
 export const DRAFT_SAVE_DELAY_MS = 500;
 
@@ -38,15 +39,18 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
   const saved = useRef(form.draftId ? JSON.stringify({ ...form, draftId: undefined }) : null);
   const inFlight = useRef<Promise<unknown>>(Promise.resolve());
   const stopped = useRef(!enabled);
+  const release = useRef(() => {});
   latest.current = form;
 
-  const save = useCallback((): Promise<string | null> => {
+  /** A save that does not wait for the connection fails without it, for when something else comes after. */
+  const save = useCallback((waits = true): Promise<string | null> => {
     const next = inFlight.current.then(async () => {
       if (stopped.current) return id.current;
       const current = { ...latest.current, draftId: undefined };
       const text = JSON.stringify(current);
       if (text === saved.current || (!id.current && !hasDraftText(current))) return id.current;
-      id.current = (await saveText(`draft ${name}`, () => api.saveTaskDraft(id.current, current))) ?? null;
+      const send = () => api.saveTaskDraft(id.current, current);
+      id.current = (await (waits ? saveText(`draft ${name}`, send) : send())) ?? null;
       saved.current = text;
       setDraftId(id.current);
       return id.current;
@@ -57,9 +61,14 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
 
   const serialized = JSON.stringify({ ...form, draftId: undefined });
   useEffect(() => {
-    if (stopped.current) return;
-    const timer = setTimeout(() => void save().catch(() => undefined), DRAFT_SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
+    if (stopped.current || serialized === saved.current || !hasDraftText(latest.current)) return;
+    const letGo = holdPage();
+    release.current = letGo;
+    const timer = setTimeout(() => void save().catch(() => undefined).finally(letGo), DRAFT_SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      letGo();
+    };
   }, [serialized, save]);
 
   useEffect(
@@ -71,14 +80,16 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
 
   const stop = useCallback(async () => {
     stopped.current = true;
+    release.current();
     await inFlight.current;
     return id.current;
   }, []);
 
   const finish = useCallback(async () => {
     await inFlight.current;
-    const current = id.current ? await save() : null;
+    const current = id.current ? await save(false) : null;
     stopped.current = true;
+    release.current();
     return current;
   }, [save]);
 
@@ -86,5 +97,5 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
     stopped.current = !enabled;
   }, [enabled]);
 
-  return { draftId, flush: save, stop, finish, resume };
+  return { draftId, flush: () => save(false), stop, finish, resume };
 }

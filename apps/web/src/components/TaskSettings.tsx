@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import type { PlaybookSummary, Snapshot } from '@hatstand/contract/api';
 import type { Company, Task, TaskPatch } from '@hatstand/contract/schemas';
 import { TASK_TYPE_CHOICES, taskTypeName, taskTypeOf } from '@hatstand/contract/task-types';
+import { useEditedText } from '../hooks/useEditedText';
 import { choicesOf, type TaskChoices } from '../lib/task-form';
 import { ChangeClient } from './ChangeClient';
 import { EpicSelect } from './EpicSelect';
@@ -18,14 +18,14 @@ type TaskSettingsProps = {
   playbooks: PlaybookSummary[];
   isLive: boolean;
   effectiveAccountId?: string;
-  patch: (change: TaskPatch) => unknown;
+  patch: (change: TaskPatch) => Promise<unknown>;
   onGuideChange: (playbookId: string | null) => unknown;
   onChanged: () => Promise<void>;
 };
 
 /** What a task is set up with, in the same form as a new task: description, type, guide, area, repositories and code. Each change saves at once. */
 export function TaskSettings({ snapshot, task, company, playbooks, isLive, effectiveAccountId, patch, onGuideChange, onChanged }: TaskSettingsProps) {
-  const [description, setDescription] = useState(task.description);
+  const { text: description, change: changeDescription, commit: saveDescription } = useEditedText(task.description, (text) => patch({ description: text }));
   const choices: TaskChoices = { ...choicesOf(task, snapshot), accountId: effectiveAccountId ?? '' };
   const typeFromGuide = taskTypeName(taskTypeOf({ ...task, type: undefined }, company));
 
@@ -44,10 +44,8 @@ export function TaskSettings({ snapshot, task, company, playbooks, isLive, effec
         label="Task settings"
         description={description}
         improveRequest={{ key: task.id, companyId: task.companyId, title: task.title, description, subdomainId: task.subdomainId, projectIds: task.projectIds, accountId: task.accountId }}
-        onDescriptionChange={setDescription}
-        onDescriptionCommit={(text) => {
-          if (text !== task.description) void patch({ description: text });
-        }}
+        onDescriptionChange={changeDescription}
+        onDescriptionCommit={saveDescription}
         below={<TaskRepositories task={task} company={company} isLive={isLive} onChanged={onChanged} />}
         settings={
           <TaskSettingsFields

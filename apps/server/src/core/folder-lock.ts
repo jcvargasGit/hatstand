@@ -10,10 +10,13 @@ type Holder = z.infer<typeof holderSchema>;
 
 export const folderLockFile = (home: string) => join(home, 'run', 'server.lock');
 
-/** When a process started, or null when there is none. The system gives an old number to a new process, so the number alone is not enough. */
+/**
+ * When a process started, or null when there is none. The system gives an old number to a new process, so the number alone is not enough.
+ * Always in the same time zone, so a computer that travels still knows its own lock.
+ */
 function processStart(pid: number): string | null {
   try {
-    const started = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const started = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     return started || null;
   } catch {
     return null;
@@ -39,7 +42,9 @@ export function folderHolder(home: string): number | null {
 export function takeFolder(home: string): () => void {
   const file = folderLockFile(home);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const me: Holder = { pid: process.pid, startedAt: processStart(process.pid) ?? '' };
+  const startedAt = processStart(process.pid);
+  if (!startedAt) throw new Error('Hatstand needs the command "ps" to know if another program uses its data. Install it first. On Debian and Ubuntu it is in the package procps.');
+  const me: Holder = { pid: process.pid, startedAt };
   withFileLock(`${file}.taking`, () => {
     const holder = folderHolder(home);
     if (holder !== null) throw new Error(`Hatstand is already running on ${home} (process ${holder}). Close it first, or choose another folder with HATSTAND_HOME.`);

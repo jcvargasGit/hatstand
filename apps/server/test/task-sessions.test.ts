@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -585,11 +585,12 @@ describe('removing a client', () => {
 
   it('can keep the files, without the keys, and restores the repositories', () => {
     const { paths, store, api, previous } = setup();
+    writeFileSync(paths.movedSecretsFile('acme'), 'sealed');
     const report = removeClient(store, paths, 'acme', false, { now: new Date('2026-03-04T05:06:07Z') });
     const kept = join(paths.removedDir, 'acme-20260304-050607');
     expect(report.keptFilesIn).toBe(kept);
     expect(readFileSync(join(kept, 'knowledge', 'map.md'), 'utf8')).toBe('client knowledge');
-    expect(existsSync(join(kept, 'secrets.enc'))).toBe(false);
+    expect(readdirSync(kept).filter((name) => name.startsWith('secrets'))).toEqual([]);
     expect(existsSync(join(kept, 'keys.yaml'))).toBe(false);
     expect(existsSync(paths.company('acme'))).toBe(false);
     expect(store.listCompanies()).toEqual([]);

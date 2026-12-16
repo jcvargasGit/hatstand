@@ -1,4 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { backupCommand } from '../src/cli/backup';
@@ -84,6 +85,14 @@ describe('the folder of the app the person works in', () => {
     mkdirSync(join(other, 'server'));
     writeFileSync(join(other, 'server/backup.json'), record);
     expect(() => requireBackup(other)).toThrow('There is no checked copy');
+  });
+
+  it('leaves out a socket, which has no content', async () => {
+    const socket = createServer().listen(join(from, 'a.sock'));
+    await new Promise((resolve) => socket.once('listening', resolve));
+    await backUp(from, to);
+    expect(existsSync(join(to, 'a.sock'))).toBe(false);
+    await new Promise((resolve) => socket.close(resolve));
   });
 
   it('is never any other folder', () => {

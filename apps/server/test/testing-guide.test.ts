@@ -24,7 +24,7 @@ beforeAll(async () => {
   home = makeHome();
   const bin = home.folder('bin');
   // pnpm itself is not what this tests, and it would take a second for each command.
-  writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\n[ "$1" = "-s" ] && shift\nname=\${1#server:}\nshift\nexec "${process.execPath}" "${join(REPO, 'scripts/server.mjs')}" "$name" "$@"\n`);
+  writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\n[ "$1" = "--filter" ] && exit 0\n[ "$1" = "-s" ] && shift\nname=\${1#server:}\nshift\nexec "${process.execPath}" "${join(REPO, 'scripts/server.mjs')}" "$name" "$@"\n`);
   chmodSync(join(bin, 'pnpm'), 0o755);
   env = serverEnv(home.folder('user'), { HATSTAND_HOME: home.paths.home });
   server = await startProcess({ ...env, HATSTAND_PATH: env.PATH });
@@ -47,10 +47,11 @@ describe('the guide to test by hand', () => {
   it('gives the answers it says', () => {
     // One shell for all of them, because the first one saves the token.
     const script = commands.map(({ command }) => `${command}\necho; echo "-- next --"`).join('\n').replaceAll('http://127.0.0.1:4317', server.url);
-    const output = execFileSync('/bin/bash', ['-euo', 'pipefail', '-c', script], { env, cwd: home.root, encoding: 'utf8' }).split('-- next --');
+    const output = execFileSync('/bin/bash', ['-eu', '-c', script], { env, cwd: home.root, encoding: 'utf8' }).split('-- next --');
     commands.forEach(({ command, expected }, index) => {
       if (expected) expect(JSON.parse(output[index] ?? ''), command).toMatchObject(expected);
       else expect(output[index], command).toBeDefined();
+      if (command.includes('echo refused')) expect(output[index], command).toContain('refused');
     });
   }, 60_000);
 });

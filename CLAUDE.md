@@ -14,7 +14,7 @@ Do not open a visible Hatstand window while the person is working.
 
 - The server uses `~/.hatstand-server-dev`, and `pnpm dev` keeps what the window remembers in `~/.hatstand-dev`. The data the person works with is in `~/.hatstand`, so never point a test at that folder.
 - Never run `pnpm server:backup`, `pnpm desktop:export-keys` or `HATSTAND_REAL_DATA=1` on the folder of the person. Test them with a made-up one.
-- `pnpm dev:sync` copies real data to `~/.hatstand-dev`. Run it only when the person asks.
+- `pnpm dev:sync` replaces the data in `~/.hatstand-server-dev` with a copy of the real one. Run it only when the person asks, and keep safe mode on there.
 - Keep safe mode on when you start the server outside a test.
 - Never write real client names, keys, tickets, internal URLs or documents in this repository. Use made-up data such as `acme` and `example.com`.
 - Never bypass git hooks with `--no-verify`.

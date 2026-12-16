@@ -2,9 +2,17 @@ import { useState, type FormEvent } from 'react';
 import { useAction } from '../hooks/useAction';
 import { pairDevice, suggestedDeviceName } from '../lib/connection/device';
 
+function codeInAddress(): string {
+  try {
+    return decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    return '';
+  }
+}
+
 /** The first page of a device the server does not know. The link of "pnpm server:pair" brings the code in its address. */
-export function PairPage() {
-  const [code, setCode] = useState(() => decodeURIComponent(window.location.hash.slice(1)));
+export function PairPage({ onPaired }: { onPaired: () => void }) {
+  const [code, setCode] = useState(codeInAddress);
   const [name, setName] = useState(() => suggestedDeviceName(navigator.userAgent));
   const { error, busy, run } = useAction();
 
@@ -12,7 +20,7 @@ export function PairPage() {
     event.preventDefault();
     void run(async () => {
       await pairDevice(code, name);
-      window.location.replace('/');
+      onPaired();
     });
   };
 

@@ -112,7 +112,7 @@ export const methods = defineMethods({
   listKeys: read(ofClient),
   checkKey: write(ofClient, ofKey),
   setKeyNote: write(ofClient, ofKey, arg('note', text(0, 2000))),
-  setSecret: write(ofClient, ofKey, arg('value', text(1, 20_000))),
+  setSecret: write(ofClient, ofKey, arg('value', text(0, 20_000))),
   deleteSecret: write(ofClient, ofKey),
   importEnvFile: write(ofClient, arg('text', text(0, 1_000_000))),
   keyProtection: read(),

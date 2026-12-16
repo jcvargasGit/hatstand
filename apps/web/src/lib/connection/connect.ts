@@ -1,4 +1,5 @@
 // The connection of this page with the server.
+import { notConnected } from './call-failed';
 import { createConnection, type ServerConnection, type Socket } from './client';
 import { askForTicket } from './device';
 
@@ -22,6 +23,11 @@ export function openConnection(): ServerConnection {
   current = createConnection({ open, wait });
   window.hatstand = current;
   return current;
+}
+
+/** For an action of several steps. Without this, a step that waits for the connection would finish it later, when the person is doing something else. */
+export function requireConnection(): void {
+  if (current?.state() !== 'connected') throw notConnected();
 }
 
 /** Tells when the connection came back. */

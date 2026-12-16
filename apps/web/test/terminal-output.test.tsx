@@ -59,10 +59,11 @@ describe('a terminal after the connection was lost', () => {
     let all = '';
     let screen = '';
     let reading = true;
+    let run = 1;
     const reader = createTerminalReader({
       read: async (from) => {
         const start = Math.max(0, all.length - kept);
-        return from < start || from > all.length ? { text: all.slice(start), start, end: all.length } : { text: all.slice(from), start: from, end: all.length };
+        return from < start || from > all.length ? { text: all.slice(start), start, end: all.length, run: `${run}` } : { text: all.slice(from), start: from, end: all.length, run: `${run}` };
       },
       write: (text) => (screen += text),
       clear: () => (screen = ''),
@@ -71,7 +72,7 @@ describe('a terminal after the connection was lost', () => {
       all += data;
       if (reading) reader.receive({ data, end: all.length });
     };
-    return { reader, print, screen: () => screen, lose: () => (reading = false), find: () => ((reading = true), reader.catchUp()), restart: () => (all = '') };
+    return { reader, print, screen: () => screen, lose: () => (reading = false), find: () => ((reading = true), reader.catchUp()), restart: () => ((all = ''), (run += 1)) };
   }
 
   it('shows what it missed, once', async () => {
@@ -109,6 +110,17 @@ describe('a terminal after the connection was lost', () => {
     print(' of now');
     expect(screen()).toBe('the last words of now');
   });
+
+  it('never mixes two runs of the server, also when the new one already wrote more', async () => {
+    const { reader, print, screen, lose, find, restart } = setup(1000);
+    await reader.catchUp();
+    print('old text');
+    lose();
+    restart();
+    print('a longer text of the agent that was resumed');
+    await find();
+    expect(screen()).toBe('a longer text of the agent that was resumed');
+  });
 });
 
 describe('opening the terminal of a running session', () => {
@@ -116,7 +128,7 @@ describe('opening the terminal of a running session', () => {
     render(<TerminalView sessionId="s1" />);
     send({ sessionId: 's1', data: 'fake claude is ready\r\n', end: 22 });
     send({ sessionId: 's1', data: 'heard: x', end: 30 });
-    await act(async () => finishRead({ text: 'fake claude is ready\r\n', start: 0, end: 22 }));
+    await act(async () => finishRead({ text: 'fake claude is ready\r\n', start: 0, end: 22, run: '1' }));
     send({ sessionId: 's1', data: '!', end: 31 });
     send({ sessionId: 'other', data: 'not mine', end: 8 });
     expect(written.join('')).toBe('fake claude is ready\r\nheard: x!');

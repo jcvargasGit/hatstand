@@ -12,7 +12,6 @@ export type Settings = {
   origins: string[];
   safeMode: boolean;
   keyFile: string | null;
-  /** The person said that the server may use the folder of the app they work in. */
   /** The folder is the one of the app the person works in, which needs a checked copy first. */
   realData: boolean;
 };
@@ -32,9 +31,9 @@ export const isLocalOrigin = (origin: string): boolean => {
   }
 };
 
-/** The same path with its links followed. A folder that does not exist yet follows the links of the one that will hold it. */
+/** The same path with its links followed, and the letters as the disk has them, because on a Mac ~/.Hatstand is ~/.hatstand. A folder that does not exist yet follows the links of the one that will hold it. */
 export function followLinks(path: string): string {
-  if (existsSync(path)) return realpathSync(path);
+  if (existsSync(path)) return realpathSync.native(path);
   const parent = dirname(path);
   return parent === path ? path : join(followLinks(parent), basename(path));
 }

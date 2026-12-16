@@ -129,7 +129,9 @@ describe('the protection of the keys', () => {
     const { paths } = server.home;
     await server.ask('createCompany', { name: 'Acme', color: '#3b82f6' });
     writeFileSync(paths.secretsFile('acme'), 'sealed by the desktop app');
-    expect(await saveKey(server)).toMatchObject({ error: { code: 'KEYS_LOCKED', message: expect.stringContaining('desktop app') } });
+    const { token } = await server.pair();
+    const answer = await server.call('setSecret', { companyId: 'acme', name: 'GITHUB_TOKEN', value: 'made-up' }, token);
+    expect(answer).toMatchObject({ error: { code: 'KEYS_LOCKED', message: expect.stringContaining('desktop app') } });
     expect(readFileSync(paths.secretsFile('acme'), 'utf8')).toBe('sealed by the desktop app');
   });
 });

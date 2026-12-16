@@ -7,6 +7,8 @@ export type Caller = {
   connectionId?: string;
   /** The page was opened at an address of this computer. It decides what a screen hides, and never gives a permission. */
   local: boolean;
+  /** The method that was called. */
+  method?: string;
 };
 
 const storage = new AsyncLocalStorage<Caller>();

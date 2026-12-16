@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { keyProblemAdvice, keyState, keyStateLabel, shownDay } from '@hatstand/contract/key-status';
 import type { KeyInfo } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
+import { useEditedText } from '../hooks/useEditedText';
 
 export type KeyRowProps = {
   name: string;
@@ -25,8 +26,8 @@ export type KeyRowProps = {
 export function KeyRow({ name, info, purpose, isSecret, renewal, now, onSave, onCheck, onDelete, onNote }: KeyRowProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
-  const [note, setNote] = useState(info?.note ?? '');
   const { error, busy, run } = useAction();
+  const { text: note, change: changeNote, commit: saveNote } = useEditedText(info?.note ?? '', (text) => run(async () => onNote?.(text)));
 
   const state = info ? keyState(info, now) : 'unchecked';
   const label = info ? keyStateLabel(info, now) : '';
@@ -45,10 +46,6 @@ export function KeyRow({ name, info, purpose, isSecret, renewal, now, onSave, on
   const stopEditing = () => {
     setValue('');
     setEditing(false);
-  };
-
-  const saveNote = () => {
-    if (onNote && note.trim() !== (info?.note ?? '')) void run(() => onNote(note));
   };
 
   return (
@@ -98,7 +95,7 @@ export function KeyRow({ name, info, purpose, isSecret, renewal, now, onSave, on
           aria-label={`Note for ${name}`}
           placeholder="What is this key for? Never write the value here."
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => changeNote(event.target.value)}
           onBlur={saveNote}
         />
       )}

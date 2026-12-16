@@ -40,8 +40,8 @@ describe('the command that keeps the computer awake', () => {
     const { server, command } = start();
     expect(isRunning(command)).toBe(true);
     server.kill('SIGKILL');
-    await vi.waitFor(() => expect(isRunning(command)).toBe(false), { timeout: 8000 });
-  }, 10_000);
+    await vi.waitFor(() => expect(isRunning(command)).toBe(false), { timeout: 2000 });
+  });
 
   it('ends when it is no longer needed', async () => {
     const { server, blocker, id, command } = start();

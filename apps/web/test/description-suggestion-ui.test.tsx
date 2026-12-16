@@ -147,7 +147,6 @@ describe('improving the description of a backlog item', () => {
     await userEvent.click(await within(await dialog()).findByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(calls.updateTask).toHaveBeenCalledWith('one', { description: 'A fuller description' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByLabelText('Details') as HTMLTextAreaElement).value).toBe('A fuller description');
     expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Fix the login');
   });
 

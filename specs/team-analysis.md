@@ -70,8 +70,34 @@ The old set was `001-monorepo-and-server.md`, `001-mehtods.md`, `002-web-app.md`
 | Phase 8 gets its own short spec | Its steps are in 001, because everything is built in one iteration |
 | Safe mode on until phase 8 | On until the person turns it off |
 
-New, and not in the old specs: optional arguments in `readSessionOutput` and `saveTaskNote`, the codes `UNAUTHORIZED` and `CONFLICT`, and the settings `HATSTAND_HOST` and `HATSTAND_REAL_DATA`. Each one is needed for something that the old specs already announced.
+New, and not in the old specs: the event `session-size`, so the second device knows the size of a shared terminal, `draftId` in `task-created`, so only the tab that opened the form shows the task, `run` in the answer of `readSessionOutput`, so a terminal knows that the server started again, optional arguments in `readSessionOutput` and `saveTaskNote`, the codes `UNAUTHORIZED` and `CONFLICT`, and the settings `HATSTAND_HOST` and `HATSTAND_REAL_DATA`. Each one is needed for something that the old specs already announced.
 
 ## What could not be confirmed
 
 The old specs had measurements and trials: time per call, size of the data, number of packages, and a run of the real screens in Chromium. They were made somewhere else and cannot be repeated by reading this repository, so the new specs do not use them as facts.
+
+Removed in W4: `pnpm dev:sandbox` and its fake agent, which opened the Electron app of before. `pnpm server:sandbox` does the same and more. `pnpm dev:sync` copies to the folder of the server, because nothing opens `~/.hatstand-dev` as data any more.
+
+## The review of the code
+
+When everything was built, three reviewers read the branch: the server and its security, the web app and the window, and the specs against the code. What they found and was fixed:
+
+| Area | Found | Now |
+| --- | --- | --- |
+| Server | A computer that changes its time zone no longer knew its own lock, so a second server could take the folder | The time of the lock is always UTC |
+| Server | A key move that was cut looked like a client with fewer keys, or none, and the commit check forgot the rest | The client stays closed until the whole move ends, and every key is checked before the first is sent |
+| Server | A removed device could still send for some seconds, and come back with a code it had made | Nothing of it is heard, and its codes stop working |
+| Server | A strange address left a connection open, and the server could not stop well | It is answered with 400 and closed |
+| Server | The folder was free while the last calls were still running | It is free only at the end, and no call starts meanwhile |
+| Server | The key move trusted the file of a server that was killed, so it could send keys to another program | It checks the process that has the folder |
+| Server | A socket in the folder made the backup impossible. `~/.Hatstand` avoided the protection of the real folder on a Mac. An encoded address avoided the check of the origin. A removed client left its old sealed keys | Fixed, each with a test |
+| Web | A description that got old in one tab took the place of the new one | A field saves only what the person wrote in it |
+| Web | Creating and starting a session with no connection finished later, by itself | It is refused at once |
+| Web | Closing the page with a field open lost its text | It asks first |
+| Web | Changing the client of a task moved every tab | Only the tab that did it |
+| Web | After the server started again, a terminal could mix two sessions, and had the wrong size | It is filled again, with its size |
+| Web | Pairing again lost what was waiting, and a lost answer made two drafts | Both are kept as one |
+| Specs | A folder with only the server could not run `pnpm server:start`, and `pnpm dev:sync` copied to a folder nothing opens | Both work |
+| Tests | Some rows of the scenarios promised more than their tests did | The tests were added, or the row says what is proven |
+
+A call that was already running when the server stops is not waited for after the connections close. It ends with the process.

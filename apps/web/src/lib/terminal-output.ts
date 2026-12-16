@@ -17,6 +17,7 @@ export function newerThan<Item extends { end: number }>(pending: Item[], readUpT
 /** Keeps a terminal up to date, also after the connection was lost: it shows what is missing, and repeats nothing. */
 export function createTerminalReader({ read, write, clear }: Screen) {
   let shown = 0;
+  let run: string | null = null;
   let pending: Chunk[] | null = [];
   let lastRead = 0;
 
@@ -33,10 +34,14 @@ export function createTerminalReader({ read, write, clear }: Screen) {
       lastRead += 1;
       const reading = lastRead;
       pending = [];
-      const output = await read(shown).catch(() => null);
+      const first = await read(shown).catch(() => null);
+      // A server that started again counts from zero, so the position of before would cut its text.
+      const isOtherRun = first !== null && run !== null && first.run !== run;
+      const output = isOtherRun ? await read(0).catch(() => null) : first;
       if (!output || reading !== lastRead) return;
-      // A server that started again has nothing of this terminal. What is on the screen is still worth reading.
-      if (output.start !== shown && output.text !== '') clear();
+      // While it has nothing of this terminal, what is on the screen is still worth reading.
+      if ((isOtherRun || output.start !== shown) && output.text !== '') clear();
+      run = output.run;
       if (output.text !== '') write(output.text);
       shown = output.end;
       newerThan(pending ?? [], output.end).forEach(show);

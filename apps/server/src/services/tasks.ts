@@ -84,7 +84,6 @@ export function createTaskService({ store, paths, secrets, emit, fetch, lanes, c
         lanes.together(`client ${companyId}`, () => {
           const result = changeTaskClient({ store, paths }, taskId, companyId);
           emit('state-changed', null);
-          if (result.task.status !== 'idea') emit('task-created', { taskId: result.task.id, companyId });
           return result;
         }),
       ),

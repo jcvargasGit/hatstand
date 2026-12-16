@@ -12,7 +12,7 @@ const runsOf = (job: string) => (workflow.jobs[job]?.steps ?? []).flatMap((step)
 
 describe('CI workflow', () => {
   it('keeps the job names that the checks of a pull request are known by', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux', 'server-only', 'browser']);
+    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux', 'server-only', 'without-desktop', 'browser']);
   });
 
   it('runs lint, types, unit tests and the build on every event, on both systems', () => {

@@ -1,8 +1,9 @@
 import { ArrowRight, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { Snapshot } from '@hatstand/contract/api';
-import type { Task } from '@hatstand/contract/schemas';
+import type { Task, TaskPatch } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
+import { useEditedText } from '../hooks/useEditedText';
 import { api } from '../lib/api';
 import { changeTask } from '../lib/task-text';
 import { ChangeClient } from './ChangeClient';
@@ -22,23 +23,25 @@ type IdeaDetailsProps = {
 };
 
 export function IdeaDetails({ snapshot, task, onClose, onChanged, onMakeTask }: IdeaDetailsProps) {
-  const [title, setTitle] = useState(task.title);
-  const [description, setDescription] = useState(task.description);
   const { error, busy, run } = useAction();
   const saving = useAction();
-
-  const save = (latestDescription = description) =>
+  const save = (texts: Pick<TaskPatch, 'title' | 'customTitle' | 'description'>) =>
     saving.run(async () => {
-      if (title.trim() && (title !== task.title || latestDescription !== task.description)) await changeTask(task.id, { title: title.trim(), customTitle: true, description: latestDescription });
+      await changeTask(task.id, texts);
       await onChanged();
     });
+  const { text: title, change: changeTitle, commit: saveTitle } = useEditedText(task.title, async (text) => {
+    if (text.trim()) await save({ title: text.trim(), customTitle: true });
+  });
+  const { text: description, change: changeDescription, commit: saveDescription } = useEditedText(task.description, (text) => save({ description: text }));
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const target = event.target as HTMLElement;
       if (target.matches('input, textarea, select') && !target.closest('.idea-details')) return;
-      void save();
+      saveTitle();
+      saveDescription();
       onClose();
     };
     window.addEventListener('keydown', closeOnEscape);
@@ -56,7 +59,7 @@ export function IdeaDetails({ snapshot, task, onClose, onChanged, onMakeTask }: 
       </div>
       <label>
         Title
-        <input value={title} onChange={(event) => setTitle(event.target.value)} onBlur={() => void save()} />
+        <input value={title} onChange={(event) => changeTitle(event.target.value)} onBlur={saveTitle} />
       </label>
       <div className="idea-details-field">
         <div className="description-field-head">
@@ -65,15 +68,12 @@ export function IdeaDetails({ snapshot, task, onClose, onChanged, onMakeTask }: 
             request={{ key: task.id, companyId: task.companyId, title, description, subdomainId: task.subdomainId, projectIds: task.projectIds, accountId: task.accountId }}
             currentDescription={description}
             onAccept={(text) => {
-              setDescription(text);
-              void saving.run(async () => {
-                await changeTask(task.id, { description: text });
-                await onChanged();
-              });
+              changeDescription(text);
+              saveDescription();
             }}
           />
         </div>
-        <MarkdownField label="Details" rows={8} value={description} placeholder="What you know so far." onChange={setDescription} onCommit={(text) => void save(text)} />
+        <MarkdownField label="Details" rows={8} value={description} placeholder="What you know so far." onChange={changeDescription} onCommit={saveDescription} />
       </div>
       <label>
         Priority

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { limitRuns, type AgentRunner } from '../src/core/agent-run';
 import { Lanes } from '../src/core/lanes';
+import { createSessionService } from '../src/services/sessions';
 import { TerminalSizes, isWrittenByTheTerminal } from '../src/services/terminal-sizes';
+import { makeHome } from './helpers/home';
+import { fakeServiceDeps, makeServiceContext } from './helpers/services';
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
@@ -115,4 +118,19 @@ describe('the size of a terminal open on two pages', () => {
   ])('knows that %j was %s written by the terminal itself', (data, expected) => {
     expect(isWrittenByTheTerminal(data)).toBe(expected);
   });
+});
+
+it('stopping a session answers at once, also while its task waits for something else', async () => {
+  const home = makeHome();
+  const { ctx } = makeServiceContext(home);
+  const deps = fakeServiceDeps();
+  const service = createSessionService(ctx, deps);
+  let finish = () => {};
+  const copying = ctx.lanes.forTask({ id: 't', companyId: 'acme' }, () => new Promise<void>((done) => (finish = done)));
+  await settle();
+  await service.stopSession('a-session');
+  expect(deps.sessions.stop).toHaveBeenCalledWith('a-session');
+  finish();
+  await copying;
+  home.remove();
 });

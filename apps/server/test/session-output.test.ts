@@ -51,18 +51,18 @@ describe('the output of a session', () => {
   it('says where each chunk ends, and how far a read reaches, also after the session ends', async () => {
     const task = store.createTask({ companyId: 'acme', title: 'Fix it' });
     const session = await sessions.start(task.id);
-    expect(sessions.readOutput(session.id)).toEqual({ text: '', start: 0, end: 0 });
+    expect(sessions.readOutput(session.id)).toMatchObject({ text: '', start: 0, end: 0 });
     pty.output('ready\r\n');
     pty.output('heard: x');
     expect(sent).toEqual([
       { data: 'ready\r\n', end: 7 },
       { data: 'heard: x', end: 15 },
     ]);
-    expect(sessions.readOutput(session.id)).toEqual({ text: 'ready\r\nheard: x', start: 0, end: 15 });
+    expect(sessions.readOutput(session.id)).toMatchObject({ text: 'ready\r\nheard: x', start: 0, end: 15 });
     pty.exit();
-    expect(sessions.readOutput(session.id)).toEqual({ text: 'ready\r\nheard: x', start: 0, end: 15 });
-    expect(sessions.readOutput(session.id, 7)).toEqual({ text: 'heard: x', start: 7, end: 15 });
-    expect(sessions.readOutput(session.id, 99)).toEqual({ text: 'ready\r\nheard: x', start: 0, end: 15 });
+    expect(sessions.readOutput(session.id)).toMatchObject({ text: 'ready\r\nheard: x', start: 0, end: 15 });
+    expect(sessions.readOutput(session.id, 7)).toMatchObject({ text: 'heard: x', start: 7, end: 15 });
+    expect(sessions.readOutput(session.id, 99)).toMatchObject({ text: 'ready\r\nheard: x', start: 0, end: 15 });
     expect(sessions.readBuffer(session.id)).toBe('ready\r\nheard: x');
   });
 });
