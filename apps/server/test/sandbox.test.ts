@@ -6,23 +6,14 @@ import type { CloneProgress, RemoteRepo, Snapshot } from '@hatstand/contract/api
 import type { KeyInfo } from '@hatstand/contract/schemas';
 import { readSandboxPull } from '../sandbox/remotes';
 import { SANDBOX_TOKENS } from '../sandbox/services';
-import { noKeychain, prepareSandbox } from '../sandbox/world';
-import { makeHome } from './helpers/home';
-import { startTestServer, stopServers, testSettings } from './helpers/server';
+import { prepareSandbox } from '../sandbox/world';
+import { startSandbox } from './helpers/sandbox';
+import { stopServers } from './helpers/server';
 
 afterEach(stopServers);
 
 const ofAcme = { companyId: 'acme' };
 const GITHUB = { provider: 'github', owner: 'acme' };
-
-async function startSandbox() {
-  const root = makeHome('hatstand-sandbox-').root;
-  const world = prepareSandbox({ root, slowMs: 20 });
-  const base = makeHome();
-  const home = { ...base, root, paths: { ...base.paths, home: world.home } };
-  const server = await startTestServer({ home, userHome: world.userHome, ports: world.ports, keychain: noKeychain, settings: testSettings(world.home, { keyFile: world.keyFile }) });
-  return { server, world };
-}
 
 describe('the sandbox', () => {
   it('connects GitHub, downloads two repositories, and brings in issues', async () => {
@@ -32,7 +23,7 @@ describe('the sandbox', () => {
 
     const baseDir = join(world.userHome, 'code');
     const results = await server.ask<CloneProgress[]>('downloadRepos', { ...ofAcme, baseDir, repoPaths: ['api', 'web'] });
-    expect(results).toMatchObject([{ path: 'api', state: 'cloned' }, { path: 'web', state: 'cloned' }]);
+    expect(results.map(({ path, state }) => `${path} ${state}`).sort()).toEqual(['api cloned', 'web cloned']);
     expect(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: join(baseDir, 'api'), encoding: 'utf8', env: { PATH: world.ports.tools?.path } }).trim()).toBe('https://github.com/acme/api.git');
     const links = await server.ask<Record<string, string>>('repositoryLinks', ofAcme);
     expect(Object.values(links)).toContain('https://github.com/acme/api');

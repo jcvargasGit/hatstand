@@ -4,7 +4,9 @@ import { basename, join } from 'node:path';
 import { vi } from 'vitest';
 import type { HatstandEvents } from '@hatstand/contract/api';
 import type { KeyCheck } from '@hatstand/contract/schemas';
+import { Lanes } from '../../src/core/lanes';
 import type { ServiceContext, ServiceDeps } from '../../src/services';
+import { ONE_PERSON } from '../../src/services/context';
 import type { CodeCopies } from '../../src/services/code-copies';
 import type { TestHome } from './home';
 
@@ -69,6 +71,8 @@ export function makeServiceContext(home: TestHome, secrets = memorySecrets(), fe
     userHome: home.folder('user'),
     fetch,
     safeMode: false,
+    lanes: new Lanes(),
+    callers: ONE_PERSON,
     trash: async (path) => {
       const bin = home.folder('trash');
       mkdirSync(bin, { recursive: true });
@@ -95,7 +99,7 @@ export function fakeServiceDeps(overrides: Partial<ServiceDeps> = {}): ServiceDe
       sendDraft: vi.fn(),
       resize: vi.fn(),
       readBuffer: vi.fn(() => 'task session'),
-      readOutput: vi.fn(() => ({ text: 'task session', end: 12 })),
+      readOutput: vi.fn(() => ({ text: 'task session', start: 0, end: 12 })),
       readSubagents: vi.fn(() => []),
       refreshSummary: vi.fn(async () => {}),
       sendPrompt: vi.fn(async () => {}),
@@ -112,7 +116,7 @@ export function fakeServiceDeps(overrides: Partial<ServiceDeps> = {}): ServiceDe
       write: vi.fn(),
       resize: vi.fn(),
       readBuffer: vi.fn(() => 'sign in'),
-      readOutput: vi.fn(() => ({ text: 'sign in', end: 7 })),
+      readOutput: vi.fn(() => ({ text: 'sign in', start: 0, end: 7 })),
     },
     checkAgent: vi.fn(async () => ({ installed: true, signedIn: true })),
     reviews: { all: vi.fn(() => ({})), check: vi.fn(async () => {}), checkAll: vi.fn(async () => {}), get: vi.fn(() => undefined), failureLogs: vi.fn(async () => new Map<string, string>()) },

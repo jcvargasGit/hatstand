@@ -164,7 +164,7 @@ export const methods = defineMethods({
   sendDraft: write(ofSession),
   resizeSession: write(ofSession, arg('cols', wholeNumber(2, 1000)), arg('rows', wholeNumber(1, 1000))),
   readSessionBuffer: read(ofSession),
-  readSessionOutput: read(ofSession),
+  readSessionOutput: read(ofSession, arg('from', wholeNumber(0, Number.MAX_SAFE_INTEGER).optional())),
   readSubagents: read(ofSession),
   refreshTaskSummary: write(ofTask),
   giveFeedbackToAgent: write(ofTask),

@@ -189,7 +189,9 @@ describe('downloading repositories', () => {
     await expect(repositories.downloadRepos('acme', home.folder('code'), [])).rejects.toThrow('This client is already downloading repositories.');
     answer();
     expect(await first).toEqual([]);
+    const asked = slow.mock.calls.length;
     const again = repositories.downloadRepos('acme', home.folder('code'), []);
+    await vi.waitFor(() => expect(slow.mock.calls.length).toBeGreaterThan(asked));
     answer();
     expect(await again).toEqual([]);
   });

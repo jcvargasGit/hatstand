@@ -211,7 +211,7 @@ describe('opening a session again', () => {
     const { sessionId } = await stopped();
     recordTranscript(sessionId, join(dir, 'never-written.jsonl'));
     written.length = 0;
-    sessions.resume(sessionId);
+    await sessions.resume(sessionId);
     expect(lastSpawn.args.slice(0, 2)).toEqual(['--session-id', sessionId]);
     expect(typed()).toContain('Review the task');
   });
@@ -222,7 +222,7 @@ describe('opening a session again', () => {
     writeFileSync(transcript, '{}\n');
     recordTranscript(sessionId, transcript);
     written.length = 0;
-    sessions.resume(sessionId);
+    await sessions.resume(sessionId);
     expect(lastSpawn.args.slice(0, 2)).toEqual(['--resume', sessionId]);
     expect(typed()).not.toContain('Review the task');
   });
@@ -236,7 +236,7 @@ describe('opening a session again', () => {
     if (!saved) throw new Error('The session was not saved.');
     store.saveSession({ ...saved, newConversation: true });
     written.length = 0;
-    sessions.resume(sessionId);
+    await sessions.resume(sessionId);
     expect(lastSpawn.args.slice(0, 2)).toEqual(['--session-id', sessionId]);
     expect(typed()).toContain('Review the task');
     expect(store.readSession(sessionId)?.newConversation).toBeUndefined();
@@ -245,7 +245,7 @@ describe('opening a session again', () => {
   it('still resumes when the agent never said where it saves', async () => {
     const { sessionId } = await stopped();
     writeFileSync(paths.activityFile(sessionId), '');
-    sessions.resume(sessionId);
+    await sessions.resume(sessionId);
     expect(lastSpawn.args.slice(0, 2)).toEqual(['--resume', sessionId]);
   });
 });

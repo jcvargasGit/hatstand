@@ -164,7 +164,8 @@ export type SearchReport = { results: SearchResult[]; partial: boolean };
 export type DeviceInfo = { id: string; name: string; createdAt: string; lastUsedAt: string; current: boolean };
 export type PairingInvite = { code: string; link: string; expiresAt: string };
 
-export type SessionOutput = { text: string; end: number };
+/** Positions count every character the terminal wrote. `text` goes from `start` to `end`. */
+export type SessionOutput = { text: string; start: number; end: number };
 
 export type ClientFile = {
   path: string;
@@ -308,7 +309,8 @@ export type HatstandApi = {
   sendDraft(sessionId: string): Promise<void>;
   resizeSession(sessionId: string, cols: number, rows: number): Promise<void>;
   readSessionBuffer(sessionId: string): Promise<string>;
-  readSessionOutput(sessionId: string): Promise<SessionOutput>;
+  /** What the terminal wrote after `from`. When that is no longer kept, `start` is another position and `text` is everything there is. */
+  readSessionOutput(sessionId: string, from?: number): Promise<SessionOutput>;
   listClientFiles(companyId: string): Promise<ClientFile[]>;
   readClientFile(companyId: string, path: string): Promise<ClientFileContent>;
   listPlaybooks(companyId: string): Promise<PlaybookList>;

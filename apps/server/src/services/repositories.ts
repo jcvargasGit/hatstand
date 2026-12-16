@@ -29,7 +29,7 @@ function isInsideFolder(path: string, folder: string): boolean {
   return !fromFolder.startsWith('..') && !isAbsolute(fromFolder);
 }
 
-export function createRepositoryService({ store, paths, secrets, tools, emit, userHome, fetch, trash, safeMode }: ServiceContext): RepositoryService {
+export function createRepositoryService({ store, paths, secrets, tools, emit, userHome, fetch, trash, safeMode, lanes }: ServiceContext): RepositoryService {
   /** Clients downloading right now, so a second click does not clone the same repositories twice. */
   const downloading = new Set<string>();
   const reportTo = (companyId: string, baseDir: string) => (progress: CloneProgress, target: string) => {
@@ -129,10 +129,12 @@ export function createRepositoryService({ store, paths, secrets, tools, emit, us
       const baseDir = prepareCloneDir(rawDir, paths.home, userHome);
       downloading.add(companyId);
       try {
-        const available = await listWithSavedToken(companyId, source, token);
-        const repos = available.filter((repo) => repoPaths.includes(repo.path));
-        const results = await cloneRepos({ repos, baseDir, provider: source.provider, token, path: tools.path, onProgress: reportTo(companyId, baseDir) });
-        return rememberBlocked(companyId, baseDir, repos, results);
+        return await lanes.together(`client ${companyId}`, async () => {
+          const available = await listWithSavedToken(companyId, source, token);
+          const repos = available.filter((repo) => repoPaths.includes(repo.path));
+          const results = await cloneRepos({ repos, baseDir, provider: source.provider, token, path: tools.path, onProgress: reportTo(companyId, baseDir) });
+          return rememberBlocked(companyId, baseDir, repos, results);
+        });
       } finally {
         downloading.delete(companyId);
       }
@@ -147,7 +149,7 @@ export function createRepositoryService({ store, paths, secrets, tools, emit, us
       downloading.add(companyId);
       try {
         const repos: RemoteRepo[] = [{ path: name, description: '', cloneUrl, archived: false }];
-        const results = await cloneRepos({ repos, baseDir, provider: host.provider, token, path: tools.path, onProgress: reportTo(companyId, baseDir) });
+        const results = await lanes.together(`client ${companyId}`, () => cloneRepos({ repos, baseDir, provider: host.provider, token, path: tools.path, onProgress: reportTo(companyId, baseDir) }));
         const [result] = rememberBlocked(companyId, baseDir, repos, results);
         if (!result) throw new Error('Git could not download this repository.');
         if (result.state !== 'failed' || token) return result;

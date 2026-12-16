@@ -15,8 +15,17 @@ function wait(ms: number, then: () => void): () => void {
   return () => clearTimeout(timer);
 }
 
+let current: ServerConnection | null = null;
+
+/** Tells when the connection came back. In the Electron app of today it never goes away. */
+export const onReconnected = (listener: () => void): (() => void) =>
+  current?.onState((state) => {
+    if (state === 'connected') listener();
+  }) ?? (() => {});
+
 export function connectToServer(): ServerConnection {
   const connection = createConnection({ open, wait });
+  current = connection;
   connection.onState((state) => {
     if (state === 'connected') pendingSaves.retry();
   });

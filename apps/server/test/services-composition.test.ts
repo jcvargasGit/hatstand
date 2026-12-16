@@ -1,3 +1,4 @@
+import { ONE_PERSON } from '../src/services/context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { combineHandlers, createServices, DESKTOP_METHODS, serviceParts } from '../src/services';
 import { createSessionService } from '../src/services/sessions';
@@ -59,13 +60,13 @@ describe('the terminals of the interface', () => {
   it('send each call to the agent signing in when the terminal shows one, and to the task session otherwise', async () => {
     const deps = fakeServiceDeps();
     vi.mocked(deps.signIn.has).mockImplementation((id) => id === 'sign-in');
-    const terminals = createSessionService(deps);
+    const terminals = createSessionService({ callers: ONE_PERSON }, deps);
 
     await terminals.writeSession('sign-in', 'y');
     await terminals.resizeSession('sign-in', 80, 24);
     expect(deps.signIn.write).toHaveBeenCalledWith('sign-in', 'y');
     expect(deps.signIn.resize).toHaveBeenCalledWith('sign-in', 80, 24);
-    expect(await terminals.readSessionOutput('sign-in')).toEqual({ text: 'sign in', end: 7 });
+    expect(await terminals.readSessionOutput('sign-in')).toEqual({ text: 'sign in', start: 0, end: 7 });
     expect(deps.sessions.write).not.toHaveBeenCalled();
 
     await terminals.writeSession('task', 'x');

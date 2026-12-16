@@ -3,9 +3,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import type { HatstandApi } from '@hatstand/contract/api';
+import { CHAT_TIMEOUT_MS } from '@hatstand/contract/backlog-chat';
 import { AgentSignIn, checkAgent } from './core/agent-status';
+import { execFileRunner, limitRuns } from './core/agent-run';
 import { BacklogChat } from './core/backlog-chat';
-import { DescriptionSuggester } from './core/description-suggestion';
+import { DescriptionSuggester, runWithExecFile } from './core/description-suggestion';
+import { Lanes } from './core/lanes';
 import { assertOutsideGit, dataPaths } from './core/paths';
 import { ReviewMonitor } from './core/review-monitor';
 import { cipherVault, SecretStore, type SecretCipher, type SecretVault } from './core/secrets';
@@ -13,7 +16,8 @@ import { SessionManager } from './core/sessions';
 import { probeShellTools, type ShellTools } from './core/shell';
 import { shouldStayAwake, StayAwake, type SleepBlocker } from './core/stay-awake';
 import { Store } from './core/store';
-import { combineHandlers, createServices, type Emit, type ServiceContext } from './services';
+import { combineHandlers, createServices, type Callers, type Emit, type ServiceContext } from './services';
+import { ONE_PERSON } from './services/context';
 import { createDesktopActions, type DesktopPort } from './services/desktop-actions';
 import { createDeviceService, NO_DEVICES, type DevicePort } from './services/devices';
 import { createRepoProtection } from './services/guard';
@@ -30,6 +34,8 @@ export { canEncryptSafely, type SecretCipher } from './core/secrets';
 export type { Emit } from './services';
 export type { DesktopPort } from './services/desktop-actions';
 export type { NewTaskWindows } from './services/new-task-drafts';
+
+const QUESTIONS_AT_ONCE = 2;
 
 export type Notice = { title: string; body: string; taskId?: string };
 
@@ -53,6 +59,7 @@ export type HatstandPorts = {
   userHome?: string;
   /** Leaves alone everything outside the data folder. */
   safeMode?: boolean;
+  callers?: Callers;
 };
 
 export type Hatstand = {
@@ -72,7 +79,7 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   const store = new Store(paths);
   const secrets = new SecretStore(paths, 'cipher' in ports.keys ? cipherVault(paths, ports.keys.cipher) : ports.keys.vault);
   const tools = ports.tools ?? (await probeShellTools());
-  const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash, safeMode: ports.safeMode ?? false };
+  const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash, safeMode: ports.safeMode ?? false, lanes: new Lanes(), callers: ports.callers ?? ONE_PERSON };
   const protection = createRepoProtection(ctx);
   prepareWorkspace(ctx, { protection });
   if ('vault' in ports.keys) {
@@ -95,7 +102,7 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
       const task = store.findTask(session.taskId);
       notify({ title: 'A session is waiting for you', body: task.title, taskId: task.id });
     },
-  }, protection);
+  }, protection, ctx.lanes);
   applyStayAwake();
 
   const reviews = new ReviewMonitor({
@@ -112,8 +119,9 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
     onData: (sessionId, data, end) => emit('session-data', { sessionId, data, end }),
     onExit: () => emit('state-changed', null),
   });
-  const suggester = new DescriptionSuggester(paths, store, tools.path);
-  const backlogChat = new BacklogChat(paths, store, tools.path);
+  const atMostTwo = limitRuns(QUESTIONS_AT_ONCE);
+  const suggester = new DescriptionSuggester(paths, store, tools.path, atMostTwo(runWithExecFile));
+  const backlogChat = new BacklogChat(paths, store, tools.path, atMostTwo(execFileRunner(CHAT_TIMEOUT_MS)));
 
   // Looks for the file, because reading every task of every client for each call would be slow.
   const clientOfTask = (taskId: string): string | undefined =>

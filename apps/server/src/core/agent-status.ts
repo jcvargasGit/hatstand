@@ -9,6 +9,7 @@ import { AGENT_INFO } from '@hatstand/contract/agents';
 import type { AgentStatus, SessionOutput } from '@hatstand/contract/api';
 import type { Account } from '@hatstand/contract/schemas';
 import { buildAgentEnv } from './env';
+import { outputFrom } from './session-output';
 import { findExecutable } from './shell';
 
 const STATUS_TIMEOUT_MS = 15_000;
@@ -134,9 +135,9 @@ export class AgentSignIn {
     return this.readOutput(id).text;
   }
 
-  readOutput(id: string): SessionOutput {
+  readOutput(id: string, from?: number): SessionOutput {
     const entry = this.live.get(id);
-    return entry ? { text: entry.buffer, end: entry.emitted } : { text: '', end: 0 };
+    return outputFrom(entry ? { text: entry.buffer, end: entry.emitted } : { text: '', end: 0 }, from);
   }
 
   stopAll(): void {

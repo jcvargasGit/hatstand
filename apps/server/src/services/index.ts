@@ -31,7 +31,7 @@ import { createSessionService } from './sessions';
 import { createTaskService } from './tasks';
 import { createWorkspaceService } from './workspace';
 
-export type { Emit, ServiceContext } from './context';
+export type { Callers, Emit, ServiceContext } from './context';
 
 /** The methods src/container.ts answers itself, because they show a dialog, or open a folder, a file or a link on the desktop. */
 export const DESKTOP_METHODS = [
@@ -113,7 +113,7 @@ export function serviceParts(ctx: ServiceContext, deps: ServiceDeps) {
     tasks: createTaskService(ctx, { sessions, copies, suggester: deps.suggester }),
     backlog: createBacklogService(ctx, deps),
     reviews: createReviewService(ctx, deps),
-    sessions: createSessionService(deps),
+    sessions: createSessionService(ctx, deps),
     guides: createGuideService(ctx, deps),
     guard: createGuardService(ctx, { protection }),
     secrets: createSecretService(ctx),

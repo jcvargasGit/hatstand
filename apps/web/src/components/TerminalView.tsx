@@ -5,7 +5,8 @@ import { Terminal } from '@xterm/xterm';
 import { useEffect, useRef } from 'react';
 import { api } from '../lib/api';
 import { terminalKeySequence } from '../lib/terminal-keys';
-import { newerThan } from '../lib/terminal-output';
+import { onReconnected } from '../lib/connection/connect';
+import { createTerminalReader } from '../lib/terminal-output';
 import { wheelSensitivity } from '../lib/terminal-scroll';
 
 export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: string; focusRequest?: number }) {
@@ -15,6 +16,8 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
   useEffect(() => {
     const element = host.current;
     if (!element) return;
+    // What is typed with no connection is lost, as in any terminal, and the page already says that there is none.
+    const send = (data: string) => void api.writeSession(sessionId, data).catch(() => undefined);
     const client = getComputedStyle(element).getPropertyValue('--client').trim();
     const terminal = new Terminal({
       fontFamily: '"JetBrains Mono Variable", monospace',
@@ -33,7 +36,7 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
       const sequence = terminalKeySequence(event);
       if (sequence === null) return true;
       event.preventDefault();
-      if (event.type === 'keydown') void api.writeSession(sessionId, sequence);
+      if (event.type === 'keydown') send(sequence);
       return false;
     });
     terminal.open(element);
@@ -46,24 +49,20 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
     };
     element.addEventListener('wheel', matchWheelSpeed, { capture: true, passive: true });
 
-    // Output that arrives before the buffer does is already in it, so writing it again would show it twice.
-    let attached = false;
-    const pending: { data: string; end: number }[] = [];
+    const reader = createTerminalReader({ read: (from) => api.readSessionOutput(sessionId, from), write: (text) => terminal.write(text), clear: () => terminal.reset() });
     const stopData = window.hatstand.on('session-data', (event) => {
-      if (event.sessionId !== sessionId) return;
-      if (attached) terminal.write(event.data);
-      else pending.push(event);
+      if (event.sessionId === sessionId) reader.receive(event);
     });
-    const input = terminal.onData((data) => void api.writeSession(sessionId, data));
-    void api.readSessionOutput(sessionId).then((output) => {
-      terminal.write(output.text);
-      newerThan(pending, output.end).forEach((chunk) => terminal.write(chunk.data));
-      attached = true;
+    const stopReconnected = onReconnected(() => {
+      void reader.catchUp();
+      resize();
     });
+    const input = terminal.onData(send);
+    void reader.catchUp();
 
     const resize = () => {
       fit.fit();
-      void api.resizeSession(sessionId, terminal.cols, terminal.rows);
+      api.resizeSession(sessionId, terminal.cols, terminal.rows).catch(() => undefined);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -75,6 +74,7 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
       element.removeEventListener('wheel', matchWheelSpeed, { capture: true });
       input.dispose();
       stopData();
+      stopReconnected();
       instance.current = null;
       terminal.dispose();
     };

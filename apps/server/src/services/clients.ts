@@ -32,7 +32,7 @@ export type ClientServiceDeps = {
   copies: CodeCopies;
 };
 
-export function createClientService({ store, paths, tools, emit, userHome, fetch, safeMode }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
+export function createClientService({ store, paths, tools, emit, userHome, fetch, safeMode, lanes }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
   return {
     createCompany: async (name, color, origin) => store.createCompany(name, color, origin),
     saveCompany: async (company) => {
@@ -67,13 +67,14 @@ export function createClientService({ store, paths, tools, emit, userHome, fetch
       store.saveCompany({ ...store.readCompany(companyId), archivedAt: undefined });
       emit('state-changed', null);
     },
-    removeClient: async (companyId, deleteFiles) => {
-      if (sessions.hasLiveClientSession(companyId)) throw new Error('Stop this client\'s sessions before removing it.');
-      for (const task of store.listTasks(companyId)) await copies.removeCopies(task.id, true);
-      const report = removeClient(store, paths, companyId, deleteFiles, safeMode ? { removeHook: () => false } : {});
-      emit('state-changed', null);
-      return report;
-    },
+    removeClient: (companyId, deleteFiles) =>
+      lanes.forClient(companyId, async () => {
+        if (sessions.hasLiveClientSession(companyId)) throw new Error('Stop this client\'s sessions before removing it.');
+        for (const task of store.listTasks(companyId)) await copies.removeCopies(task.id, true);
+        const report = removeClient(store, paths, companyId, deleteFiles, safeMode ? { removeHook: () => false } : {});
+        emit('state-changed', null);
+        return report;
+      }),
     openClientInEditor: async (companyId) => {
       store.ensureClientFolders(companyId);
       return openClientWorkspace(paths, store.readCompany(companyId), tools.path);

@@ -90,6 +90,7 @@ export async function startServer({ settings, userHome, log: write = console.log
         onOpen: (listener) => keyring.onOpen(listener),
       },
       safeMode: settings.safeMode,
+      callers: { device: () => currentCaller()?.deviceId, page: () => currentCaller()?.connectionId, isConnected: hub.isConnected },
       ...ports,
     });
     undo.push(() => {

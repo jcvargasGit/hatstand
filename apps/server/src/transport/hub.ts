@@ -92,6 +92,7 @@ export function createHub({ onAlive, pingMs = PING_MS }: { onAlive(deviceId: str
         remove(connection);
       }
     },
+    isConnected: (connectionId: string) => connections.has(connectionId),
     count: () => connections.size,
   };
 }

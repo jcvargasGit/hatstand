@@ -9,7 +9,7 @@ import { changeTaskClient } from '../core/task-client';
 import { createTaskWithGuide, makeTaskFromIdea, saveTaskDraft } from '../core/task-setup';
 import { syncTrackers } from '../core/trackers/sync';
 import type { CodeCopies } from './code-copies';
-import type { ServiceContext } from './context';
+import { keyOfCaller, type ServiceContext } from './context';
 
 export type TaskService = Pick<
   HatstandApi,
@@ -40,7 +40,9 @@ export type TaskServiceDeps = {
   suggester: Pick<DescriptionSuggester, 'suggest' | 'cancel' | 'instructionsFor'>;
 };
 
-export function createTaskService({ store, paths, secrets, emit, fetch }: ServiceContext, { sessions, copies, suggester }: TaskServiceDeps): TaskService {
+export function createTaskService({ store, paths, secrets, emit, fetch, lanes, callers }: ServiceContext, { sessions, copies, suggester }: TaskServiceDeps): TaskService {
+  const inLaneOf = async <T>(taskId: string, work: () => Promise<T> | T): Promise<T> => lanes.forTask(store.findTask(taskId), work);
+
   /** The subtasks an action on an epic also changes. It throws when one of them has a running session, so a family never changes by halves. */
   const subtasksToChange = (action: EpicAction, epic: Task): Task[] => {
     const subtasks = cascadedSubtasks(action, epic.id, store.listTasks(epic.companyId));
@@ -76,12 +78,15 @@ export function createTaskService({ store, paths, secrets, emit, fetch }: Servic
       return saved;
     },
     updateTask: async (taskId, patch) => updateWithSubtasks(taskId, patch),
-    changeTaskClient: async (taskId, companyId) => {
-      const result = changeTaskClient({ store, paths }, taskId, companyId);
-      emit('state-changed', null);
-      if (result.task.status !== 'idea') emit('task-created', { taskId: result.task.id, companyId });
-      return result;
-    },
+    changeTaskClient: (taskId, companyId) =>
+      inLaneOf(taskId, () =>
+        lanes.together(`client ${companyId}`, () => {
+          const result = changeTaskClient({ store, paths }, taskId, companyId);
+          emit('state-changed', null);
+          if (result.task.status !== 'idea') emit('task-created', { taskId: result.task.id, companyId });
+          return result;
+        }),
+      ),
     linkTaskIssue: async (taskId, reference) => {
       const task = store.linkTaskSource(taskId, parseIssueReference(reference));
       emit('state-changed', null);
@@ -92,13 +97,14 @@ export function createTaskService({ store, paths, secrets, emit, fetch }: Servic
       emit('state-changed', null);
       return task;
     },
-    deleteTask: async (taskId) => {
-      if (sessions.hasLiveSession(taskId)) throw new Error('Stop the session before deleting this task.');
-      const family = [...subtasksToChange('delete', store.findTask(taskId)).map((subtask) => subtask.id), taskId];
-      for (const id of family) await copies.removeCopies(id, true);
-      family.forEach((id) => store.deleteTask(id));
-      emit('state-changed', null);
-    },
+    deleteTask: (taskId) =>
+      inLaneOf(taskId, async () => {
+        if (sessions.hasLiveSession(taskId)) throw new Error('Stop the session before deleting this task.');
+        const family = [...subtasksToChange('delete', store.findTask(taskId)).map((subtask) => subtask.id), taskId];
+        for (const id of family) await copies.removeCopies(id, true);
+        family.forEach((id) => store.deleteTask(id));
+        emit('state-changed', null);
+      }),
     reorderTasks: async (taskIds) => {
       taskIds.forEach((taskId, rank) => store.updateTask(taskId, { rank }));
       emit('state-changed', null);
@@ -108,18 +114,19 @@ export function createTaskService({ store, paths, secrets, emit, fetch }: Servic
     saveTaskNote: async (taskId, note) => store.saveTaskNote(taskId, note),
     listTaskOutputs: async (taskId) => store.listTaskOutputs(store.findTask(taskId)),
     readTaskOutput: async (taskId, name) => readFileSync(store.taskOutputFile(store.findTask(taskId), name), 'utf8'),
-    removeTaskCopies: async (taskId) => {
-      if (sessions.hasLiveSession(taskId)) throw new Error('Stop the session before removing the copy of the code.');
-      await copies.removeCopies(taskId, true);
-      emit('state-changed', null);
-    },
+    removeTaskCopies: (taskId) =>
+      inLaneOf(taskId, async () => {
+        if (sessions.hasLiveSession(taskId)) throw new Error('Stop the session before removing the copy of the code.');
+        await copies.removeCopies(taskId, true);
+        emit('state-changed', null);
+      }),
     syncTrackers: async (companyId) => {
       const report = await syncTrackers(store, companyId, secrets.read(companyId), fetch, secrets);
       emit('state-changed', null);
       return report;
     },
-    suggestDescription: async (request) => suggester.suggest(request),
-    cancelDescriptionSuggestion: async (key) => suggester.cancel(key),
+    suggestDescription: async (request) => suggester.suggest({ ...request, key: keyOfCaller(callers, request.key) }),
+    cancelDescriptionSuggestion: async (key) => suggester.cancel(keyOfCaller(callers, key)),
     descriptionInstructions: async (companyId, subdomainId) => suggester.instructionsFor(companyId, subdomainId),
   };
 }

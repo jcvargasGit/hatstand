@@ -40,6 +40,7 @@ It is always signed in, unless there is a file named `.sandbox-signed-out` in it
 
 | Type | What it does |
 | --- | --- |
+| `/copy api` | Asks Hatstand for a copy of that repository, and works there from then on |
 | `/write notes.txt Some text` | Writes a file in the repository |
 | `/push Pay faster` | Commits everything with that message, and pushes the branch |
 | `/lines 500` | Writes 500 lines |

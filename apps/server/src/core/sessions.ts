@@ -15,6 +15,7 @@ import { buildSystemPrompt, openingPrompt } from './agents/task-prompt';
 import { epicOf, subtasksOf } from '@hatstand/contract/subtasks';
 import type { AgentAdapter } from './agents/types';
 import { githubCopilot } from './agents/github-copilot';
+import { Lanes } from './lanes';
 import type { DataPaths } from './paths';
 import type { SecretStore } from './secrets';
 import { findExecutable } from './shell';
@@ -33,6 +34,7 @@ import { SessionGuides } from './session-guide';
 import { SessionEnv, type FingerprintRefresher } from './session-env';
 import { SessionChanges } from './session-changes';
 import { answerPlanChecks, preparePlanChecks } from './session-plan-checks';
+import { outputFrom, type KeptOutput } from './session-output';
 import { requireSession, SessionStates, type TrackedSession } from './session-state';
 
 const MAX_BUFFER_CHARS = 400_000;
@@ -72,7 +74,7 @@ export type SessionEvents = {
 
 export class SessionManager {
   private readonly live = new Map<string, LiveSession>();
-  private readonly lastOutput = new Map<string, SessionOutput>();
+  private readonly lastOutput = new Map<string, KeptOutput>();
   private readonly states: SessionStates;
   private readonly copies: TaskCopies;
   private readonly guides: SessionGuides;
@@ -86,6 +88,7 @@ export class SessionManager {
     private readonly shellPath: string,
     private readonly events: SessionEvents,
     protection: FingerprintRefresher,
+    private readonly lanes: Lanes = new Lanes(),
   ) {
     mkdirSync(paths.runDir, { recursive: true, mode: 0o700 });
     this.changes = new SessionChanges(paths, store);
@@ -115,8 +118,14 @@ export class SessionManager {
     return this.copies.create(taskId, repo);
   }
 
-  async start(taskId: string, prompt?: string): Promise<Session> {
+  /** Starting a task that already runs gives back its session, so two devices that ask at once get one agent. */
+  async start(taskId: string): Promise<Session> {
+    return this.lanes.forTask(this.store.findTask(taskId), () => this.runningSession(taskId) ?? this.startNow(taskId));
+  }
+
+  private async startNow(taskId: string, prompt?: string): Promise<Session> {
     const company = this.store.readCompany(this.store.findTask(taskId).companyId);
+    this.requireKeys(company.id);
     const task = await this.copies.restore(this.store.findTask(taskId), company);
     const accounts = this.store.readAccounts();
     const account = resolveAccount(accounts.accounts, accounts.defaultAccountId, company, task);
@@ -138,7 +147,17 @@ export class SessionManager {
     return session;
   }
 
-  resume(sessionId: string, prompt?: string): Session {
+  async resume(sessionId: string): Promise<Session> {
+    const { taskId, companyId } = requireSession(this.store, sessionId);
+    return this.lanes.forTask({ id: taskId, companyId }, () => this.resumeNow(sessionId));
+  }
+
+  /** Throws before anything starts when the keys of the client cannot be read. */
+  private requireKeys(companyId: string): void {
+    this.secrets.read(companyId);
+  }
+
+  private resumeNow(sessionId: string, prompt?: string): Session {
     if (this.live.has(sessionId)) return requireSession(this.store, sessionId);
     const previous = requireSession(this.store, sessionId);
     const task = this.store.findTask(previous.taskId);
@@ -146,6 +165,7 @@ export class SessionManager {
     const account = this.store.readAccounts().accounts.find((item) => item.id === previous.accountId);
     if (!account) throw new Error('The agent account used by this session was removed.');
     if (!existsSync(previous.cwd)) throw new Error('The folder of this session is gone. Start a new session.');
+    this.requireKeys(previous.companyId);
     const session: Session = { ...previous, state: 'idle', draft: false, newConversation: undefined, updatedAt: new Date().toISOString() };
     this.launch(session, task, company, account, !previous.newConversation && this.hasConversation(sessionId), prompt);
     return session;
@@ -256,7 +276,8 @@ export class SessionManager {
     const live: LiveSession = {
       process: child,
       buffer: '',
-      emitted: 0,
+      // It goes on from the last time, so a page that was away can tell what it has not seen.
+      emitted: this.lastOutput.get(session.id)?.end ?? 0,
       watcher: setInterval(() => {
         this.states.poll(session.id);
         this.guides.pollStepsDone(session.id);
@@ -338,10 +359,10 @@ export class SessionManager {
     return this.readOutput(sessionId).text;
   }
 
-  readOutput(sessionId: string): SessionOutput {
+  readOutput(sessionId: string, from?: number): SessionOutput {
     const live = this.live.get(sessionId);
-    if (live) return { text: live.buffer, end: live.emitted };
-    return this.lastOutput.get(sessionId) ?? { text: '', end: 0 };
+    const kept = live ? { text: live.buffer, end: live.emitted } : (this.lastOutput.get(sessionId) ?? { text: '', end: 0 });
+    return outputFrom(kept, from);
   }
 
   stop(sessionId: string): void {
@@ -368,6 +389,10 @@ export class SessionManager {
   }
 
   async sendPrompt(taskId: string, prompt: string): Promise<void> {
+    return this.lanes.forTask(this.store.findTask(taskId), () => this.sendPromptNow(taskId, prompt));
+  }
+
+  private async sendPromptNow(taskId: string, prompt: string): Promise<void> {
     const sessions = this.store.listSessions().filter((item) => item.taskId === taskId).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
     const running = sessions.find((item) => this.live.has(item.id));
     const live = running && this.live.get(running.id);
@@ -376,8 +401,8 @@ export class SessionManager {
       return;
     }
     const [latest] = sessions;
-    if (latest && existsSync(latest.cwd)) this.resume(latest.id, prompt);
-    else await this.start(taskId, prompt);
+    if (latest && existsSync(latest.cwd)) this.resumeNow(latest.id, prompt);
+    else await this.startNow(taskId, prompt);
   }
 
   async refreshSummary(taskId: string): Promise<void> {

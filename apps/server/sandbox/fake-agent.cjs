@@ -40,15 +40,21 @@ function answerOnce() {
     console.log(JSON.stringify({ result: JSON.stringify(reply) }));
     process.exit(0);
   };
-  setTimeout(finish, /\bslowly\b/.test(prompt) ? Number(process.env.HATSTAND_SANDBOX_SLOW_MS || 5000) : 0);
+  setTimeout(finish, /\bslowly\b/.test(prompt) ? 5000 : 0);
 }
 
-const say = (text) => process.stdout.write(`${text.replaceAll('\n', '\r\n')}\r\n`);
+const say = (text) => process.stdout.write(`${text}\n`);
 const isRepository = (dir) => existsSync(join(dir, '.git'));
-const repository = () => [process.cwd(), ...valuesOf('--add-dir')].find(isRepository) || process.cwd();
+let copy = null;
+const repository = () => copy || [process.cwd(), ...valuesOf('--add-dir')].find(isRepository) || process.cwd();
 const git = (...command) => execFileSync('git', command, { cwd: repository(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 const ORDERS = {
+  copy: (name) => {
+    const answer = execFileSync('hatstand-edit-repo', [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    copy = /^Folder: (.*)$/m.exec(answer)?.[1] || null;
+    say(`fake claude works in ${copy}`);
+  },
   write: (rest) => {
     const [name, ...words] = rest.split(' ');
     const file = resolve(repository(), name || 'notes.txt');
@@ -84,14 +90,17 @@ function follow(text) {
   }, 50);
 }
 
+const CLEARS_THE_LINE = '\u0015';
+
 function readKeys(onLine) {
   let line = '';
   if (process.stdin.isTTY) process.stdin.setRawMode(true);
   process.stdin.on('data', (chunk) => {
     for (const char of chunk.toString()) {
       if (char === '\u0003') process.exit(0);
-      if (char === '\r' || char === '\n') {
-        process.stdout.write('\r\n');
+      if (char === CLEARS_THE_LINE) line = '';
+      else if (char === '\r' || char === '\n') {
+        process.stdout.write('\n');
         onLine(line);
         line = '';
       } else if (char >= ' ') {

@@ -151,3 +151,21 @@ call listKeys '{"companyId":"acme"}'
 ```
 
 To try GitHub, GitLab, Jira and an agent without any account, use the sandbox. See [SANDBOX.md](SANDBOX.md).
+
+## Phase 5: agents and terminals
+
+A terminal needs a page or a WebSocket to be comfortable, so try this one in the browser, with the fake agent of the sandbox: `pnpm server:sandbox`. The orders it follows are in [SANDBOX.md](SANDBOX.md).
+
+1. Start a session in two browsers at the same time. Both show the same terminal, and there is one agent.
+2. Type in one. The terminal takes the size of that window.
+3. Type `/lines 500` and stop the network of one browser while it writes. When it returns, nothing is missing and nothing is twice.
+
+By hand, a session that does not exist says so:
+
+```bash
+call readSessionOutput '{"sessionId":"0b7f3a52-6c1d-4e0e-9f43-0a4b8f2f7c11"}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "NOT_FOUND" } }
+```

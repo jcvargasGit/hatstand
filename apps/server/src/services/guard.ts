@@ -36,7 +36,7 @@ export function createRepoProtection({ store, paths, secrets, safeMode }: Pick<S
 
 export type GuardService = Pick<HatstandApi, 'guardStatus' | 'installGuard' | 'refreshProtection'>;
 
-export function createGuardService({ store, paths, secrets, tools, emit, safeMode }: ServiceContext, { protection }: { protection: Pick<RepoProtection, 'clearControlRepoHooks' | 'refreshAllFingerprints'> }): GuardService {
+export function createGuardService({ store, paths, secrets, tools, emit, safeMode, lanes }: ServiceContext, { protection }: { protection: Pick<RepoProtection, 'clearControlRepoHooks' | 'refreshAllFingerprints'> }): GuardService {
   return {
     guardStatus: async (companyId) => {
       const company = store.readCompany(companyId);
@@ -50,12 +50,14 @@ export function createGuardService({ store, paths, secrets, tools, emit, safeMod
     },
     installGuard: async (companyId, keepExistingHooks = []) => {
       refuseInSafeMode(safeMode);
-      const company = store.readCompany(companyId);
-      protection.clearControlRepoHooks(company);
-      const report = installGuard(paths, company, secrets.read(companyId), tools.nodePath, keepExistingHooks);
-      store.saveCompany({ ...company, protectedPaths: report.installed });
-      emit('state-changed', null);
-      return report;
+      return lanes.forClient(companyId, () => {
+        const company = store.readCompany(companyId);
+        protection.clearControlRepoHooks(company);
+        const report = installGuard(paths, company, secrets.read(companyId), tools.nodePath, keepExistingHooks);
+        store.saveCompany({ ...company, protectedPaths: report.installed });
+        emit('state-changed', null);
+        return report;
+      });
     },
     refreshProtection: async () => protection.refreshAllFingerprints(),
   };

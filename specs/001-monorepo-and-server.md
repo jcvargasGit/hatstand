@@ -229,13 +229,13 @@ On one connection, the service of message N is called before the service of mess
 | A device is too slow to read | With more than 8 MB waiting, it closes that connection. The device connects again and catches up |
 | A message is too large | Over 8 MB is refused. The largest valid call is one million characters, which can grow when written as JSON |
 | A device leaves while an agent or a slow call is running | They continue |
-| A device comes back | `readSessionOutput(sessionId, from)` gives the text after the position `from`. If that text is no longer kept, `start` is greater than `from` and the page clears its terminal first |
+| A device comes back | `readSessionOutput(sessionId, from)` gives the text after the position `from`. If that text is no longer kept, `start` is not `from`, and the page clears its terminal first |
 
 Positions count characters as JavaScript does, as today. Messages over 1 KB are compressed.
 
 ### Terminals on more than one device
 
-- A terminal has one size. It follows the connection that typed last. Until someone types, it follows the last one that asked.
+- A terminal has one size. It follows the connection that typed last. Until someone types, it follows the last one that asked. Only that page answers what the agent asks the terminal itself, because every page would answer.
 - Starting a task that already runs gives back the running session.
 - Questions to an agent belong to a device: the server adds the device to the key of the question and of its cancel. A new question takes the place of the one before in the same place of the same device.
 
