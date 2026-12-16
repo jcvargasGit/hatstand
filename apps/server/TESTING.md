@@ -1,0 +1,70 @@
+# Test the server by hand
+
+Commands to copy, in order. They use `~/.hatstand-server-dev`, a folder that only the server uses. `apps/server/test/testing-guide.test.ts` runs every command of this file against a throwaway server, so none of them is out of date.
+
+## Start it
+
+In one terminal:
+
+```bash skip
+pnpm server:start
+```
+
+It prints its address and a link that pairs your browser. Press Ctrl+C to stop it.
+
+In another terminal, get a token to call it by hand:
+
+```bash
+TOKEN=$(pnpm -s server:token)
+```
+
+A list of every method, with a form to try each one, is at `http://127.0.0.1:4317/docs`.
+
+## Phase 2: the template
+
+A method that only reads:
+
+```bash
+curl -s http://127.0.0.1:4317/api/v1/listDevices -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+```
+
+```json expect
+{ "ok": true }
+```
+
+A wrong argument. Nothing runs:
+
+```bash
+curl -s http://127.0.0.1:4317/api/v1/removeDevice -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"deviceId":"../x"}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "INVALID_PARAMS" } }
+```
+
+Without a token:
+
+```bash
+curl -s http://127.0.0.1:4317/api/v1/listDevices -H "Content-Type: application/json" -d '{}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "UNAUTHORIZED" } }
+```
+
+From another web site, with a token:
+
+```bash
+curl -s http://127.0.0.1:4317/api/v1/listDevices -H "Origin: https://evil.example.com" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "REFUSED" } }
+```
+
+Devices. The first command gives a link for a new one, and the second lists them:
+
+```bash
+pnpm -s server:pair
+pnpm -s server:devices
+```

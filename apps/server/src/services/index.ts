@@ -1,6 +1,6 @@
 // The services behind the API the interface calls, one file per domain. Each service receives what it
 // needs as arguments, so none of them imports Electron, and a test builds any of them from a throwaway
-// Store and fakes. src/container.ts composes them with the handlers that need Electron.
+// Store and fakes. src/container.ts composes them with the handlers that open things on the desktop.
 import type { HatstandApi } from '@hatstand/contract/api';
 import type { AgentSignIn, checkAgent } from '../core/agent-status';
 import type { BacklogChat } from '../core/backlog-chat';
@@ -14,6 +14,7 @@ import { createClientFileService } from './client-files';
 import { createClientService } from './clients';
 import { createCodeCopies } from './code-copies';
 import type { ServiceContext } from './context';
+import type { DeviceService } from './devices';
 import { createGitIdentityService } from './git-identity';
 import { createGuardService, type RepoProtection } from './guard';
 import { createGuideService } from './guides';
@@ -34,7 +35,6 @@ export type { Emit, ServiceContext } from './context';
 export const DESKTOP_METHODS = [
   'pickDirectory',
   'pickFile',
-  'importEnvFile',
   'openClientFolder',
   'openTaskWorktree',
   'openLink',
@@ -49,8 +49,8 @@ export const DESKTOP_METHODS = [
 
 export type DesktopMethod = (typeof DESKTOP_METHODS)[number];
 
-/** Every method of the API that works without Electron. */
-export type ServiceApi = Omit<HatstandApi, DesktopMethod>;
+/** Every method of the API that works without Electron, and without the server. */
+export type ServiceApi = Omit<HatstandApi, DesktopMethod | keyof DeviceService>;
 
 /** What the services use from the parts that run processes or timers. The composition root passes the real ones; a test passes fakes. */
 export type ServiceDeps = PreferenceServiceDeps & {

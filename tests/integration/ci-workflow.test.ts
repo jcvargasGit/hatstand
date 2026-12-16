@@ -12,7 +12,7 @@ const runsOf = (job: string) => (workflow.jobs[job]?.steps ?? []).flatMap((step)
 
 describe('CI workflow', () => {
   it('keeps the job names that the checks of a pull request are known by', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux']);
+    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux', 'server-only']);
   });
 
   it('runs lint, types, unit tests and the build on every event, on both systems', () => {
@@ -20,6 +20,13 @@ describe('CI workflow', () => {
       const always = (workflow.jobs[job]?.steps ?? []).filter((step) => !step.if).flatMap((step) => (step.run ? [step.run] : []));
       expect(always).toEqual(expect.arrayContaining(['pnpm lint', 'pnpm type-check', 'pnpm test', 'pnpm build']));
     }
+  });
+
+  it('tests the server on a computer with no Electron', () => {
+    const runs = runsOf('server-only');
+    expect(runs[0]).toContain('--filter @hatstand/server...');
+    expect(runs.some((run) => run.startsWith('! ') && run.includes('electron'))).toBe(true);
+    expect(runs).toContain('pnpm --filter @hatstand/server test');
   });
 
   it('can be started by hand', () => {

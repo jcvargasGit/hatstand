@@ -1,5 +1,6 @@
 // Builds and connects the parts of Hatstand. Electron and the server both use it, so a method behaves the same in both.
 // What depends on where Hatstand runs arrives as ports, and nothing here knows which one it is.
+import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import type { HatstandApi } from '@hatstand/contract/api';
 import { AgentSignIn, checkAgent } from './core/agent-status';
@@ -14,11 +15,15 @@ import { shouldStayAwake, StayAwake, type SleepBlocker } from './core/stay-awake
 import { Store } from './core/store';
 import { combineHandlers, createServices, type Emit, type ServiceContext } from './services';
 import { createDesktopActions, type DesktopPort } from './services/desktop-actions';
+import { createDeviceService, NO_DEVICES, type DevicePort } from './services/devices';
 import { createRepoProtection } from './services/guard';
 import type { NewTaskWindows } from './services/new-task-drafts';
 import type { InstalledApp } from './services/release';
 import { prepareWorkspace } from './services/startup';
+import { listPlaybooks } from './core/playbooks';
+import type { Exists } from './transport/missing';
 
+export { takeFolder } from './core/folder-lock';
 export { resolveHome } from './core/paths';
 export { canEncryptSafely, type SecretCipher } from './core/secrets';
 export type { Emit } from './services';
@@ -38,10 +43,15 @@ export type HatstandPorts = {
   windows: NewTaskWindows;
   desktop: DesktopPort;
   installedApp: InstalledApp;
+  /** Only the server has devices. */
+  devices?: DevicePort;
+  /** The home folder of the person, where ~ points. A test passes a throwaway one. */
+  userHome?: string;
 };
 
 export type Hatstand = {
   api: HatstandApi;
+  exists: Exists;
   liveSessions(): number;
   refreshProtection(): void;
   /** Stops what runs by itself: the reviews, the sign-ins and the one-question runs. */
@@ -56,7 +66,7 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   const store = new Store(paths);
   const secrets = new SecretStore(paths, ports.cipher);
   const tools = await probeShellTools();
-  const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: homedir(), fetch: ports.fetch, trash: ports.trash };
+  const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash };
   const protection = createRepoProtection(ctx);
   prepareWorkspace(ctx, { protection });
 
@@ -93,11 +103,24 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   const suggester = new DescriptionSuggester(paths, store, tools.path);
   const backlogChat = new BacklogChat(paths, store, tools.path);
 
+  // Looks for the file, because reading every task of every client for each call would be slow.
+  const clientOfTask = (taskId: string): string | undefined =>
+    existsSync(paths.companiesDir) ? readdirSync(paths.companiesDir).find((companyId) => existsSync(paths.taskFile(companyId, taskId))) : undefined;
+
   const { windows, installedApp } = ports;
   const services = createServices(ctx, { protection, sessions, signIn, checkAgent, reviews, suggester, backlogChat, stayAwake, applyStayAwake, windows, installedApp });
 
   return {
-    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop)),
+    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES)),
+    exists: {
+      client: (companyId) => existsSync(paths.companyFile(companyId)),
+      task: (taskId) => clientOfTask(taskId) !== undefined,
+      session: (sessionId) => signIn.has(sessionId) || existsSync(paths.sessionFile(sessionId)),
+      guide: (playbookId, { companyId, taskId }) => {
+        const owner = companyId ?? (taskId === undefined ? undefined : clientOfTask(taskId));
+        return owner !== undefined && listPlaybooks(paths, owner).playbooks.some((playbook) => playbook.id === playbookId);
+      },
+    },
     liveSessions: () => sessions.liveCount(),
     refreshProtection: () => protection.refreshAllFingerprints(),
     stopBackground: () => {

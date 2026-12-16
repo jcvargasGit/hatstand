@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, powerSaveBlocker, safeStorage, shell } from 'electron';
 import type { HatstandApi, HatstandEvents } from '@hatstand/contract/api';
-import { canEncryptSafely, createHatstand, resolveHome, type DesktopPort, type NewTaskWindows, type Notice, type SecretCipher } from '@hatstand/server/container';
+import { canEncryptSafely, createHatstand, resolveHome, takeFolder, type DesktopPort, type NewTaskWindows, type Notice, type SecretCipher } from '@hatstand/server/container';
 import { newTaskWindowQuery, windowOptions, type WindowKind } from './windows';
 
 const WINDOW_TITLE = app.isPackaged ? 'Hatstand' : 'Hatstand (development)';
@@ -111,6 +111,8 @@ const desktop: DesktopPort = { pick, openPath, openLink: (url) => shell.openExte
 const appRoot = app.isPackaged ? app.getAppPath() : resolve(app.getAppPath(), '../..');
 
 async function bootstrap(): Promise<void> {
+  const letGoOfFolder = takeFolder(resolveHome());
+  app.on('quit', letGoOfFolder);
   const hatstand = await createHatstand({
     home: resolveHome(),
     cipher: electronCipher,

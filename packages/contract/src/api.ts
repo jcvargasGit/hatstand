@@ -151,6 +151,10 @@ export type SearchResult =
 
 export type SearchReport = { results: SearchResult[]; partial: boolean };
 
+/** A browser, or another program, that can use the server. */
+export type DeviceInfo = { id: string; name: string; createdAt: string; lastUsedAt: string; current: boolean };
+export type PairingInvite = { code: string; link: string; expiresAt: string };
+
 export type SessionOutput = { text: string; end: number };
 
 export type ClientFile = {
@@ -271,7 +275,8 @@ export type HatstandApi = {
   setKeyNote(companyId: string, name: string, note: string): Promise<void>;
   setSecret(companyId: string, name: string, value: string): Promise<void>;
   deleteSecret(companyId: string, name: string): Promise<void>;
-  importEnvFile(companyId: string): Promise<number>;
+  /** Saves the values of an env file, whose text the interface read. Says how many there were. */
+  importEnvFile(companyId: string, text: string): Promise<number>;
   openClientFolder(companyId: string, folder: ClientFolderSection | 'instructions'): Promise<void>;
   folderSwitchImpact(companyId: string, section: ClientFolderSection): Promise<FolderSwitchImpact>;
   listPastFolders(companyId: string, section: ClientFolderSection): Promise<PastFolder[]>;
@@ -352,9 +357,15 @@ export type HatstandApi = {
   suggestDescription(request: SuggestionRequest): Promise<DescriptionSuggestion>;
   cancelDescriptionSuggestion(key: string): Promise<void>;
   descriptionInstructions(companyId: string, subdomainId?: string): Promise<string>;
+  listDevices(): Promise<DeviceInfo[]>;
+  createPairingCode(): Promise<PairingInvite>;
+  /** The device loses its access at once, also the connections it has open. */
+  removeDevice(deviceId: string): Promise<void>;
 };
 
 export type HatstandEvents = {
+  /** A session waits for the person, or there is news of a review. The server sends it, and each page decides how to show it. */
+  notification: { id: string; title: string; body: string; taskId?: string };
   'session-data': { sessionId: string; data: string; end: number };
   'state-changed': null;
   /** A task was created in a window of its own, or arrived in another client, for the main window to select. */

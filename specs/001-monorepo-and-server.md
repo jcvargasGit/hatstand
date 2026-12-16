@@ -215,7 +215,7 @@ On one connection, the service of message N is called before the service of mess
 
 | Event | Who |
 | --- | --- |
-| `state-changed` | Every connection. `dispatch` sends it after every call that changes something, so no service can forget it |
+| `state-changed` | Every connection. `dispatch` sends it after every call that changes something, so no service can forget it. A short list in `dispatch.ts` sends none: typing, the questions to an agent, opening things, and saving a draft as it is written |
 | `clone-progress` | Every connection |
 | `notification` (new): `{ id, title, body, taskId? }` | Every connection. Sent when a session starts waiting for the person, and for the news of a review |
 | `task-created` | Every connection of the device that made the call |

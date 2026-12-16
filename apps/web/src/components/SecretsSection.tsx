@@ -3,6 +3,7 @@ import { canCheckKey, CUSTOM_KEY_PURPOSE, KEY_SERVICES, KNOWN_KEYS, keyServicePe
 import type { GitSource, KeyInfo } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
 import { api } from '../lib/api';
+import { readTextFile } from '../lib/platform/read-text-file';
 import { AddKeyForm } from './AddKeyForm';
 import { KeyRow } from './KeyRow';
 
@@ -98,7 +99,10 @@ export function SecretsSection({ companyId, gitSource }: SecretsSectionProps) {
         <AddKeyForm
           onAdd={save}
           onImport={async () => {
-            const count = await api.importEnvFile(companyId);
+            // Any file, because the names of these files often have no ending the browser knows.
+            const text = await readTextFile({ accept: '', maxBytes: 1_000_000 });
+            if (text === null) return 0;
+            const count = await api.importEnvFile(companyId, text);
             await load();
             return count;
           }}

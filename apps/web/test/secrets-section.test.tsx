@@ -49,6 +49,17 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** A file of the device. jsdom has files that cannot be read. */
+const envFile = (text: string) => Object.assign(new File([text], '.env'), { text: async () => text });
+
+/** The person chooses this file, or closes the dialog, as soon as it opens. */
+function chooseFile(file: File | null) {
+  vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+    if (file) Object.defineProperty(this, 'files', { value: [file], configurable: true });
+    this.dispatchEvent(new Event(file ? 'change' : 'cancel'));
+  });
+}
+
 describe('what each key is for', () => {
   it('shows the keys of Jira, GitHub and GitLab with their purpose, also before they are added', async () => {
     await show();
@@ -234,11 +245,24 @@ describe('adding and deleting keys', () => {
     expect(invoke).toHaveBeenCalledWith('deleteSecret', 'acme', 'ACME_API_TOKEN');
   });
 
-  it('imports an env file and says how many keys came in', async () => {
+  it('imports an env file of this device and says how many keys came in', async () => {
+    chooseFile(envFile('ACME_API_TOKEN=one\nOTHER=two\n'));
     await show();
     await userEvent.click(screen.getByRole('button', { name: 'Import from an env file' }));
     expect(await screen.findByText('Imported 2 keys.')).toBeTruthy();
-    expect(invoke).toHaveBeenCalledWith('importEnvFile', 'acme');
+    expect(invoke).toHaveBeenCalledWith('importEnvFile', 'acme', 'ACME_API_TOKEN=one\nOTHER=two\n');
+  });
+
+  it('imports nothing when no file is chosen, or when it is too large', async () => {
+    chooseFile(null);
+    await show();
+    const button = screen.getByRole('button', { name: 'Import from an env file' });
+    await userEvent.click(button);
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    chooseFile(envFile('x'.repeat(1_000_001)));
+    await userEvent.click(button);
+    expect(await screen.findByText(/too large/)).toBeTruthy();
+    expect(invoke).not.toHaveBeenCalledWith('importEnvFile', expect.anything(), expect.anything());
   });
 });
 

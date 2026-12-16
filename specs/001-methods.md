@@ -2,7 +2,7 @@
 
 Goes with [001-monorepo-and-server.md](001-monorepo-and-server.md). Read that first.
 
-All 127 methods of `HatstandApi` (`src/shared/api.ts` today, `packages/contract/src/api.ts` after phase 1), each listed once, and the 9 new ones. Each one is called over the WebSocket, or with `POST /api/v1/<method>`, with the arguments below as a JSON object.
+All 127 methods of `HatstandApi` (`packages/contract/src/api.ts`), each listed once, and the 9 new ones. Each one is called over the WebSocket, or with `POST /api/v1/<method>`, with the arguments below as a JSON object.
 
 | Phase | Methods | What it covers |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ All 127 methods of `HatstandApi` (`src/shared/api.ts` today, `packages/contract/
 | RelPath | No `..` part, does not start with `/`, max 4,096 | A path inside a repository. |
 | FileName | One name, no `/` or `..`, max 255 | |
 
-Names in `code` ending in `Schema` already exist in `src/shared`, and move to `packages/contract`. Unknown arguments are refused, so a typing mistake is noticed.
+Names in `code` ending in `Schema` are in `packages/contract/src`. Unknown arguments are refused, so a typing mistake is noticed.
 
 **Repeat** says whether the web app may send the call again by itself after losing the connection. “No” means it changes something, so sending it twice could do it twice.
 
@@ -287,7 +287,7 @@ These do not exist today. They bring the total to 136.
 | `keyProtection` | 4B | None | Yes | `{ protection, open, canUseKeychain, reason? }`. `protection` is null before the first key. |
 | `unlockKeys` | 4B | `passphrase`: text 1–1,000 | No | Nothing. Never log the body. |
 | `chooseKeyProtection` | 4B | `protection`: `keychain`, `passphrase` or `key-file`<br>`passphrase`: text 1–1,000, optional. The server asks for 12 or more | No | Nothing. Never log the body. |
-| `listDevices` | 7 | None | Yes | `[{ id, name, createdAt, lastUsedAt, current }]`. Never a token. |
-| `createPairingCode` | 7 | `name`: text 1–60, optional | No | `{ code, link, expiresAt }`. |
-| `removeDevice` | 7 | `deviceId`: UUID | No | Nothing. Closes the connections of that device at once. |
+| `listDevices` | 2 | None | Yes | `[{ id, name, createdAt, lastUsedAt, current }]`. Never a token. |
+| `createPairingCode` | 2 | None | No | `{ code, link, expiresAt }`. |
+| `removeDevice` | 2 | `deviceId`: UUID | No | Nothing. Closes the connections of that device at once. |
 | `computerFeatures` | W3 | None | Yes | `{ platform, keychain, desktopSession, editor, agents, git, safeMode }`. What is missing has the reason. |

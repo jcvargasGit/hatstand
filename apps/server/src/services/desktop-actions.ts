@@ -4,7 +4,6 @@ import type { EditorTarget } from '../core/editor-target';
 import type { ServiceContext } from './context';
 import { createDesktopTargets, webLink } from './desktop-targets';
 import type { DesktopMethod } from './index';
-import { importEnvFile } from './secrets';
 
 /** How this computer shows things to the person. Electron answers with its own windows; the server with the commands of the system. */
 export type DesktopPort = {
@@ -32,7 +31,6 @@ export function createDesktopActions(ctx: ServiceContext, desktop: DesktopPort):
   return {
     pickDirectory: (title) => desktop.pick(title, 'directory'),
     pickFile: (title) => desktop.pick(title, 'file'),
-    importEnvFile: async (companyId) => importEnvFile(ctx, companyId, await desktop.pick('Choose an env file to import', 'file')),
     openClientFolder: async (companyId, folder) => desktop.openPath(targets.clientFolder(companyId, folder)),
     openTaskWorktree: async (taskId, projectId) => desktop.openPath(targets.taskCopy(taskId, projectId)),
     openLink: async (url) => desktop.openLink(webLink(url)),

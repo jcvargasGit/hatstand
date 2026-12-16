@@ -60,3 +60,20 @@ jobs:
       - name: End-to-end tests
         if: env.RUN_E2E == 'true'
         run: pnpm test:e2e
+
+  server-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install only the server
+        run: pnpm install --frozen-lockfile --filter @hatstand/server...
+      - name: Check that Electron is not here
+        run: "! ls node_modules/.pnpm | grep -i electron"
+      - run: pnpm --filter @hatstand/server type-check
+      - run: pnpm --filter @hatstand/server test

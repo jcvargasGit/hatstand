@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDesktopTargets, webLink } from '../src/services/desktop-targets';
 import { createNewTaskDraftService } from '../src/services/new-task-drafts';
 import { createReleaseService } from '../src/services/release';
-import { importEnvFile } from '../src/services/secrets';
+import { createSecretService } from '../src/services/secrets';
 import { newTaskDraftSchema, type NewTaskDraft } from '@hatstand/contract/new-task-draft';
 import { makeHome, type TestHome } from './helpers/home';
 import { makeServiceContext, memorySecrets } from './helpers/services';
@@ -147,22 +147,12 @@ describe('a link to open in the browser', () => {
 });
 
 describe('importing an env file as secrets of a client', () => {
-  it('saves its values, and says how many', () => {
+  it('saves its values, and says how many', async () => {
     const secrets = memorySecrets({ acme: { KEPT: 'k' } });
     const { ctx, stateChanges } = makeServiceContext(home, secrets);
-    const file = join(home.root, '.env');
-    writeFileSync(file, 'API_KEY=one\nOTHER=two\n');
-    expect(importEnvFile(ctx, 'acme', file)).toBe(2);
+    expect(await createSecretService(ctx).importEnvFile('acme', 'API_KEY=one\nOTHER=two\n')).toBe(2);
     expect(secrets.read('acme')).toEqual({ KEPT: 'k', API_KEY: 'one', OTHER: 'two' });
     expect(stateChanges()).toBe(1);
-  });
-
-  it('does nothing when the person chose no file', () => {
-    const secrets = memorySecrets();
-    const { ctx, stateChanges } = makeServiceContext(home, secrets);
-    expect(importEnvFile(ctx, 'acme', null)).toBe(0);
-    expect(secrets.names('acme')).toEqual([]);
-    expect(stateChanges()).toBe(0);
   });
 });
 

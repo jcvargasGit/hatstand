@@ -1,0 +1,104 @@
+// Starts and stops the server: the parts of Hatstand, and the two doors to them.
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import type { Settings } from './config';
+import { createHatstand, type HatstandPorts } from './container';
+import { takeFolder } from './core/folder-lock';
+import { assertOutsideGit } from './core/paths';
+import { isLocalOrigin } from './config';
+import { createLog } from './log';
+import { NOT_CONNECTED } from './not-connected';
+import { serverPorts } from './platform/ports';
+import { removeRunInfo, writeRunInfo } from './run-info';
+import { createAccess } from './security/access';
+import { Devices } from './security/devices';
+import { createOrigins } from './security/origins';
+import { currentCaller } from './transport/caller';
+import { createDispatch } from './transport/dispatch';
+import { createHttp } from './transport/http';
+import { createHub } from './transport/hub';
+import { acceptSockets } from './transport/socket';
+import { loadWebApp } from './transport/web-app';
+
+const HOUR_MS = 60 * 60 * 1000;
+const WEB_ROOT = join(__dirname, '../../web/dist');
+const packageVersion = (JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8')) as { version: string }).version;
+
+export type ServerOptions = {
+  settings: Settings;
+  userHome: string;
+  log?: (line: string) => void;
+  /** Takes the place of what is outside, in the sandbox and in the tests. */
+  ports?: Partial<HatstandPorts>;
+  webRoot?: string;
+  notConnected?: typeof NOT_CONNECTED;
+  pingMs?: number;
+};
+
+export type RunningServer = {
+  url: string;
+  /** A link that pairs a new device, once. */
+  pairingLink(): string;
+  close(): Promise<void>;
+};
+
+export async function startServer({ settings, userHome, log: write = console.log, ports, webRoot = WEB_ROOT, notConnected = NOT_CONNECTED, pingMs }: ServerOptions): Promise<RunningServer> {
+  const { home } = settings;
+  assertOutsideGit(home);
+  const letGo = takeFolder(home);
+  const undo: (() => void)[] = [letGo];
+  try {
+    const log = createLog(write);
+    const devices = new Devices(join(home, 'server', 'devices.json'));
+    const hub = createHub({ onAlive: (deviceId) => devices.noteUse(deviceId), pingMs });
+    undo.push(() => hub.closeAll());
+    let origins = createOrigins(settings.port, settings.origins);
+    const access = createAccess({
+      devices,
+      pairingAddress: () => settings.origins.find((origin) => !isLocalOrigin(origin)) ?? origins.main,
+      currentDevice: () => currentCaller()?.deviceId,
+      onRemoved: (deviceId) => hub.closeDevice(deviceId),
+    });
+    const removingUnused = setInterval(() => devices.removeUnused(), HOUR_MS);
+    removingUnused.unref();
+    devices.removeUnused();
+    undo.push(() => clearInterval(removingUnused));
+
+    const hatstand = await createHatstand({
+      ...serverPorts(),
+      userHome,
+      home,
+      emit: hub.emit,
+      notify: (notice) => hub.emit('notification', { id: randomUUID(), ...notice }),
+      devices: access.port,
+      ...ports,
+    });
+    undo.push(() => {
+      hatstand.stopBackground();
+      hatstand.stopSessions();
+    });
+
+    const dispatch = createDispatch({ api: hatstand.api, notConnected, exists: hatstand.exists, onWrite: () => hub.emit('state-changed', null), log: log.call, logBug: log.bug });
+    const webApp = loadWebApp(webRoot);
+    const http = createHttp({ origins: () => origins, access, dispatch, webApp });
+    acceptSockets(http.server, { origins: () => origins, access, dispatch, hub, version: `${packageVersion}+${webApp.version}` });
+    await http.listen({ host: settings.host, port: settings.port });
+    const { port } = http.server.address() as AddressInfo;
+    origins = createOrigins(port, settings.origins);
+    writeRunInfo(home, { pid: process.pid, port, url: origins.main, token: access.terminalToken });
+    undo.push(() => removeRunInfo(home));
+
+    let closing: Promise<void> | null = null;
+    const close = async () => {
+      const closed = http.close();
+      for (const step of undo.toReversed()) step();
+      await closed;
+    };
+    return { url: origins.main, pairingLink: () => access.port.invite().link, close: () => (closing ??= close()) };
+  } catch (error) {
+    for (const step of undo.toReversed()) step();
+    throw error;
+  }
+}
