@@ -4,6 +4,7 @@ import type { Snapshot } from '@hatstand/contract/api';
 import type { Task } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
 import { api } from '../lib/api';
+import { changeTask } from '../lib/task-text';
 import { ChangeClient } from './ChangeClient';
 import { ImproveDescription } from './ImproveDescription';
 import { MarkdownField } from './MarkdownField';
@@ -28,7 +29,7 @@ export function IdeaDetails({ snapshot, task, onClose, onChanged, onMakeTask }: 
 
   const save = (latestDescription = description) =>
     saving.run(async () => {
-      if (title.trim() && (title !== task.title || latestDescription !== task.description)) await api.updateTask(task.id, { title: title.trim(), customTitle: true, description: latestDescription });
+      if (title.trim() && (title !== task.title || latestDescription !== task.description)) await changeTask(task.id, { title: title.trim(), customTitle: true, description: latestDescription });
       await onChanged();
     });
 
@@ -66,7 +67,7 @@ export function IdeaDetails({ snapshot, task, onClose, onChanged, onMakeTask }: 
             onAccept={(text) => {
               setDescription(text);
               void saving.run(async () => {
-                await api.updateTask(task.id, { description: text });
+                await changeTask(task.id, { description: text });
                 await onChanged();
               });
             }}

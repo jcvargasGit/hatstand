@@ -64,7 +64,7 @@ export function TaskSettings({ snapshot, task, company, playbooks, isLive, effec
           >
             <label className="stacked-field">
               Type
-              <select value={task.type ?? ''} onChange={(event) => void patch({ type: TASK_TYPE_CHOICES.find((choice) => choice.type === event.target.value)?.type })}>
+              <select value={task.type ?? ''} onChange={(event) => void patch({ type: TASK_TYPE_CHOICES.find((choice) => choice.type === event.target.value)?.type ?? null })}>
                 <option value="">{typeFromGuide ? `From the guide (${typeFromGuide})` : 'Not set'}</option>
                 {TASK_TYPE_CHOICES.map((choice) => (
                   <option key={choice.type} value={choice.type}>

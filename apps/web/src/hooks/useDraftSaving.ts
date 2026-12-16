@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasDraftText, type NewTaskDraft } from '@hatstand/contract/new-task-draft';
 import { api } from '../lib/api';
+import { saveText } from '../lib/connection/pending-saves';
 
 export const DRAFT_SAVE_DELAY_MS = 500;
+
+let forms = 0;
+/** Each form has its own name, so a new one never takes the place of the text another left waiting for the connection. */
+const nextFormName = () => `form ${(forms += 1)}`;
 
 type DraftSaving = {
   /** The draft in the backlog this form is saved as, or null while it has none. */
@@ -28,6 +33,7 @@ type DraftSaving = {
 export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSaving {
   const [draftId, setDraftId] = useState<string | null>(form.draftId ?? null);
   const id = useRef(draftId);
+  const [name] = useState(nextFormName);
   const latest = useRef(form);
   const saved = useRef(form.draftId ? JSON.stringify({ ...form, draftId: undefined }) : null);
   const inFlight = useRef<Promise<unknown>>(Promise.resolve());
@@ -40,14 +46,14 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
       const current = { ...latest.current, draftId: undefined };
       const text = JSON.stringify(current);
       if (text === saved.current || (!id.current && !hasDraftText(current))) return id.current;
-      id.current = (await api.saveTaskDraft(id.current, current)) ?? null;
+      id.current = (await saveText(`draft ${name}`, () => api.saveTaskDraft(id.current, current))) ?? null;
       saved.current = text;
       setDraftId(id.current);
       return id.current;
     });
     inFlight.current = next.catch(() => undefined);
     return next;
-  }, []);
+  }, [name]);
 
   const serialized = JSON.stringify({ ...form, draftId: undefined });
   useEffect(() => {

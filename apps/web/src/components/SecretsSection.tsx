@@ -3,6 +3,7 @@ import { canCheckKey, CUSTOM_KEY_PURPOSE, KEY_SERVICES, KNOWN_KEYS, keyServicePe
 import type { GitSource, KeyInfo } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
 import { api } from '../lib/api';
+import { saveText } from '../lib/connection/pending-saves';
 import { readTextFile } from '../lib/platform/read-text-file';
 import { AddKeyForm } from './AddKeyForm';
 import { KeyRow } from './KeyRow';
@@ -70,7 +71,7 @@ export function SecretsSection({ companyId, gitSource }: SecretsSectionProps) {
           known
             ? undefined
             : async (note) => {
-                await api.setKeyNote(companyId, name, note);
+                await saveText(`note of ${name} of ${companyId}`, () => api.setKeyNote(companyId, name, note));
                 await load();
               }
         }

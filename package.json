@@ -30,7 +30,9 @@
     "server:devices": "node scripts/server.mjs devices",
     "server:token": "node scripts/server.mjs token",
     "test:packaged": "node tests/e2e/packaged.mjs",
+    "web": "node scripts/web.mjs",
     "test": "vitest run",
+    "test:browser": "node tests/e2e/browser/run.mjs",
     "test:e2e": "pnpm --filter @hatstand/desktop build && node tests/e2e/run.mjs",
     "lint": "oxlint",
     "type-check": "pnpm -r type-check && tsc --noEmit -p tsconfig.json"

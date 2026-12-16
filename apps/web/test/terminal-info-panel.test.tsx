@@ -91,7 +91,7 @@ describe('the note in the panel beside the terminal', () => {
     expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'left');
     fireEvent.change(editor, { target: { value: 'closed' } });
     unmount();
-    expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'closed');
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('saveTaskNote', 't', 'closed'));
   });
 
   it('shows no editor if the note could not be read, so it cannot overwrite it', async () => {

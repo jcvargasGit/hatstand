@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import type { NewTaskDraft } from '@hatstand/contract/new-task-draft';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { api } from '../lib/api';
+import { saveText } from '../lib/connection/pending-saves';
 import { fitDraft } from '../lib/new-task-draft';
 import { inkOn, NEUTRAL_TINT } from '../lib/today';
 import { NewTaskPage } from './NewTaskPage';
@@ -27,7 +28,7 @@ export function NewTaskWindow({ draftId }: NewTaskWindowProps) {
   const keep = useCallback(
     (next: NewTaskDraft) => {
       setCompanyId(next.companyId);
-      void api.saveNewTaskDraft(draftId, next);
+      void saveText(`draft ${draftId}`, () => api.saveNewTaskDraft(draftId, next)).catch(() => undefined);
     },
     [draftId],
   );

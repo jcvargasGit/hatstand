@@ -317,7 +317,7 @@ describe('TaskPanel', () => {
     expect(screen.getAllByText('Archived').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Start session' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
-    expect(invoke).toHaveBeenCalledWith('updateTask', 't', { archivedAt: undefined });
+    expect(invoke).toHaveBeenCalledWith('updateTask', 't', { archivedAt: null });
   });
 
   it('shows a done task as done, and reopens it', async () => {

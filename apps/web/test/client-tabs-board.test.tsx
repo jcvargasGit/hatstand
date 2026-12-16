@@ -34,7 +34,7 @@ describe('moving a task on the board', () => {
   it('saves where you put it, when no agent or pull request says otherwise', () => {
     expect(moveOnBoard(item(), 'in-review')).toEqual({ kind: 'patch', patch: { status: 'doing', boardLane: 'in-review' } });
     expect(placeOnBoard(item({ boardLane: 'in-review' }))).toEqual({ lane: 'in-review', reason: 'Moved by you' });
-    expect(moveOnBoard(item({ boardLane: 'in-review' }), 'next')).toEqual({ kind: 'patch', patch: { status: 'todo', boardLane: undefined } });
+    expect(moveOnBoard(item({ boardLane: 'in-review' }), 'next')).toEqual({ kind: 'patch', patch: { status: 'todo', boardLane: null } });
   });
 
   it('starts the agent in Working, or resumes its session', () => {
@@ -45,8 +45,8 @@ describe('moving a task on the board', () => {
   });
 
   it('marks it done, and reopens it from Done', () => {
-    expect(moveOnBoard(item(), 'done')).toEqual({ kind: 'patch', patch: { status: 'done', boardLane: undefined } });
-    expect(moveOnBoard(item({ status: 'done' }), 'next')).toEqual({ kind: 'patch', patch: { status: 'todo', boardLane: undefined } });
+    expect(moveOnBoard(item(), 'done')).toEqual({ kind: 'patch', patch: { status: 'done', boardLane: null } });
+    expect(moveOnBoard(item({ status: 'done' }), 'next')).toEqual({ kind: 'patch', patch: { status: 'todo', boardLane: null } });
   });
 
   it('does not contradict a running agent or a pull request', () => {

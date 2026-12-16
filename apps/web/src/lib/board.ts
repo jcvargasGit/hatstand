@@ -66,17 +66,17 @@ export function moveOnBoard(item: TodayItem, target: LaneId): BoardMove {
   if (target === 'working') {
     if (open) return { kind: 'refuse', reason: 'This session is already open and waiting for you. Answer it in the terminal.' };
     if (!hasWorkspace(company)) return { kind: 'refuse', reason: `Add an area, a repository or a client folder to ${company.name} first.` };
-    const patch: TaskPatch = { boardLane: undefined, status: 'doing' };
+    const patch: TaskPatch = { boardLane: null, status: 'doing' };
     return session ? { kind: 'resume', sessionId: session.id, patch } : { kind: 'start', patch };
   }
   if (target === 'done') {
-    const patch: TaskPatch = { status: 'done', boardLane: undefined };
+    const patch: TaskPatch = { status: 'done', boardLane: null };
     if (item.subtasks?.some((subtask) => !isClosed(subtask))) return { kind: 'refuse', reason: OPEN_SUBTASKS };
     if (!open) return { kind: 'patch', patch };
     return isReadyToClose(item) ? { kind: 'close', sessionId: session.id, patch } : { kind: 'refuse', reason: 'Stop the session before marking this task done.' };
   }
   const status = session || target !== 'next' ? 'doing' : 'todo';
-  const boardLane = target === 'next' ? undefined : target;
+  const boardLane = target === 'next' ? null : target;
   if (current === 'done') return { kind: 'patch', patch: { status, boardLane } };
   const [pull] = pulls;
   if (pull) return { kind: 'refuse', reason: `Pull request ${pull.repo} #${pull.number} decides where this task goes.` };

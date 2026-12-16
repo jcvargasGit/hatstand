@@ -43,10 +43,10 @@ Paths start in `apps/server/test/` unless they say otherwise. All run with `pnpm
 
 | Id | Proves | File | Phase |
 | --- | --- | --- | --- |
-| T31 | The connection: its four states, reads sent again, changes not sent again | `apps/web/src/lib/connection/*.test.ts` | W1 |
+| T31 | The connection: its four states, reads sent again, changes not sent again | `apps/web/test/connection.test.ts`, `apps/web/test/pending-saves.test.ts` | W1 |
 | T32 | 002 #3. Note, draft, key note, title and description survive a lost connection, also after leaving the screen | `tests/e2e/browser/connection.mjs` | W1 |
 | T33 | The five calls that clear a field do it over the network | `tests/integration/clear-fields.test.ts` | W1 |
-| T34 | 002 #4. Every page, from page to address and back, and opened by its address | `apps/web/src/lib/navigation/page.test.ts`, `tests/e2e/browser/addresses.mjs` | W2 |
+| T34 | 002 #4. Every page, from page to address and back, and opened by its address | `apps/web/test/page.test.ts`, `tests/e2e/browser/addresses.mjs` | W2 |
 | T35 | 002 #1. The eight main flows | `tests/e2e/browser/` | W2 |
 | T36 | The New task tab opens on the click, and its task is selected in the first tab | `tests/e2e/browser/new-task.mjs` | W2 |
 | T37 | Another computer: pair, hidden buttons, remove, and a note changed in two places | `tests/e2e/browser/devices.mjs` | W3 |

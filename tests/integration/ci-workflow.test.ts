@@ -12,7 +12,7 @@ const runsOf = (job: string) => (workflow.jobs[job]?.steps ?? []).flatMap((step)
 
 describe('CI workflow', () => {
   it('keeps the job names that the checks of a pull request are known by', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux', 'server-only']);
+    expect(Object.keys(workflow.jobs)).toEqual(['macos', 'linux', 'server-only', 'browser']);
   });
 
   it('runs lint, types, unit tests and the build on every event, on both systems', () => {
@@ -27,6 +27,10 @@ describe('CI workflow', () => {
     expect(runs[0]).toContain('--filter @hatstand/server...');
     expect(runs.some((run) => run.startsWith('! ') && run.includes('electron'))).toBe(true);
     expect(runs).toContain('pnpm --filter @hatstand/server test');
+  });
+
+  it('tests the web app in a browser', () => {
+    expect(runsOf('browser')).toContain('pnpm test:browser');
   });
 
   it('can be started by hand', () => {

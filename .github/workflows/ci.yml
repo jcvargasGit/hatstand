@@ -77,3 +77,17 @@ jobs:
         run: "! ls node_modules/.pnpm | grep -i electron"
       - run: pnpm --filter @hatstand/server type-check
       - run: pnpm --filter @hatstand/server test
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests in the Chrome of this runner
+        run: pnpm test:browser

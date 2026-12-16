@@ -225,6 +225,40 @@ code {
   height: 100%;
 }
 
+.connected {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.connected > .shell {
+  flex: 1;
+  min-height: 0;
+}
+
+.connection-line {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--warn);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.pair-page {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 1rem;
+}
+
+.pair-page form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 26rem;
+}
+
 .sidebar {
   position: relative;
   flex: 0 0 min(var(--sidebar-width, 276px), 45vw);

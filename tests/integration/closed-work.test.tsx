@@ -324,7 +324,7 @@ describe('marking done on the board', () => {
     expect(updateTask).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('This task has not reached Merged.');
     await userEvent.click(screen.getByRole('button', { name: 'Mark done anyway' }));
-    expect(updateTask).toHaveBeenCalledWith('t', { status: 'done', boardLane: undefined });
+    expect(updateTask).toHaveBeenCalledWith('t', { status: 'done', boardLane: null });
   });
 
   it('lets you cancel', async () => {

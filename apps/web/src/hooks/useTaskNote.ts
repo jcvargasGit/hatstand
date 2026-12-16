@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../lib/api';
+import { saveText } from '../lib/connection/pending-saves';
 
 const SAVE_DELAY_MS = 500;
 
@@ -21,7 +22,7 @@ export function useTaskNote(taskId: string): TaskNoteState {
     const note = unsaved.current;
     if (note === null) return;
     unsaved.current = null;
-    api.saveTaskNote(taskId, note).then(
+    saveText(`note of ${taskId}`, () => api.saveTaskNote(taskId, note)).then(
       () => setError(null),
       (caught: unknown) => setError(errorMessage(caught)),
     );

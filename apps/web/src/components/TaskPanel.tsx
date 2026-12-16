@@ -11,6 +11,7 @@ import { useShortcuts } from '../hooks/useShortcuts';
 import { usePlaybooks } from '../hooks/usePlaybooks';
 import { useTaskNotes } from '../hooks/useTaskNotes';
 import { api } from '../lib/api';
+import { changeTask } from '../lib/task-text';
 import { plural } from '../lib/text';
 import { shortcutLabel } from '../lib/shortcuts';
 import { doneWarning } from '../lib/task-journey';
@@ -95,7 +96,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
 
   const patch = (change: TaskPatch) =>
     run(async () => {
-      await api.updateTask(task.id, change);
+      await changeTask(task.id, change);
       await onChanged();
     });
 
@@ -204,7 +205,7 @@ export function TaskPanel({ snapshot, task, onChanged, onOpenClient, onSentBack 
             </button>
           )}
           {task.archivedAt ? (
-            <button className="quiet" disabled={busy} onClick={() => void patch({ archivedAt: undefined })}>
+            <button className="quiet" disabled={busy} onClick={() => void patch({ archivedAt: null })}>
               <ArchiveRestore size={14} />
               Restore
             </button>
