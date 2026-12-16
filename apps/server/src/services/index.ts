@@ -15,6 +15,7 @@ import { createClientService } from './clients';
 import { createCodeCopies } from './code-copies';
 import type { ServiceContext } from './context';
 import type { DeviceService } from './devices';
+import { createFolderService } from './folders';
 import { createGitIdentityService } from './git-identity';
 import { createGuardService, type RepoProtection } from './guard';
 import { createGuideService } from './guides';
@@ -118,6 +119,7 @@ export function serviceParts(ctx: ServiceContext, deps: ServiceDeps) {
     clientFiles: createClientFileService(ctx, { protection }),
     changes: createChangeService(ctx, { sessions }),
     gitIdentity: createGitIdentityService(ctx),
+    folders: createFolderService(ctx),
     preferences: createPreferenceService(ctx, deps),
     newTaskDrafts: createNewTaskDraftService(ctx, deps),
     release: createReleaseService(ctx, deps),
@@ -142,6 +144,7 @@ export function createServices(ctx: ServiceContext, deps: ServiceDeps): ServiceA
     parts.clientFiles,
     parts.changes,
     parts.gitIdentity,
+    parts.folders,
     parts.preferences,
     parts.newTaskDrafts,
     parts.release,

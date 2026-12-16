@@ -1,13 +1,10 @@
 // The methods whose phase has not arrived, from specs/003-first-version.md. Each phase takes its own out of here, and phase 6 leaves it empty.
 import type { MethodName } from '@hatstand/contract/methods/index';
 
-const PHASE_4A: MethodName[] = [
-  'connectGitSource', 'downloadRepos', 'downloadRepoByLink', 'inspectBlockedFolder', 'trashBlockedFolder', 'inspectRepoLayout', 'repositoryLinks', 'scanRepos', 'isInsideGitRepo', 'resolvePath',
-  'setPlanningRepo', 'createPlanningRepo', 'defaultPlanningFolder', 'listPlanningFolders',
-  'guardStatus', 'installGuard', 'gitIdentityStatus', 'previewGitIdentity', 'applyGitIdentity',
-  'planningStatus', 'taskChanges', 'taskFileDiff', 'taskOutsideChanges', 'taskOutsideFile',
+const PHASE_4B: MethodName[] = [
+  'connectGitSource', 'downloadRepos', 'downloadRepoByLink', 'inspectBlockedFolder', 'trashBlockedFolder',
+  'listSecretNames', 'listKeys', 'checkKey', 'setKeyNote', 'setSecret', 'deleteSecret', 'importEnvFile', 'syncTrackers',
 ];
-const PHASE_4B: MethodName[] = ['listSecretNames', 'listKeys', 'checkKey', 'setKeyNote', 'setSecret', 'deleteSecret', 'importEnvFile', 'syncTrackers'];
 const PHASE_5: MethodName[] = [
   'startSession', 'resumeSession', 'stopSession', 'writeSession', 'sendDraft', 'resizeSession', 'readSessionBuffer', 'readSessionOutput', 'readSubagents', 'refreshTaskSummary', 'giveFeedbackToAgent',
   'refreshReviews', 'checkAgent', 'startAgentSignIn',
@@ -20,4 +17,4 @@ const PHASE_6: MethodName[] = [
   'getStayAwake', 'setStayAwake', 'getReleaseStatus', 'startRelease',
 ];
 
-export const NOT_CONNECTED: ReadonlySet<MethodName> = new Set([...PHASE_4A, ...PHASE_4B, ...PHASE_5, ...PHASE_6]);
+export const NOT_CONNECTED: ReadonlySet<MethodName> = new Set([...PHASE_4B, ...PHASE_5, ...PHASE_6]);

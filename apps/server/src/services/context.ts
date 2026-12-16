@@ -23,4 +23,6 @@ export type ServiceContext = {
   fetch: typeof fetch;
   /** Moves a folder to the trash of this computer, where the person can get it back. A test passes a fake. */
   trash: (path: string) => Promise<void>;
+  /** Whether Hatstand must leave alone everything outside its data folder. */
+  safeMode: boolean;
 };

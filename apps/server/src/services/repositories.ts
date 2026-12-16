@@ -10,6 +10,7 @@ import { noteAcceptedKey, noteRejectedKey } from '../core/key-rejected';
 import { findGitRoot, prepareCloneDir, resolveUserPath } from '../core/paths';
 import { cloneRepos, cloneTarget, describeBlockedFolder, folderState } from '../core/repo-clone';
 import { detectRepoLayout } from '../core/repo-layout';
+import { refuseInSafeMode } from '../core/safe-mode';
 import { scanRepos } from '../core/shell';
 import type { ServiceContext } from './context';
 
@@ -28,7 +29,7 @@ function isInsideFolder(path: string, folder: string): boolean {
   return !fromFolder.startsWith('..') && !isAbsolute(fromFolder);
 }
 
-export function createRepositoryService({ store, paths, secrets, tools, emit, userHome, fetch, trash }: ServiceContext): RepositoryService {
+export function createRepositoryService({ store, paths, secrets, tools, emit, userHome, fetch, trash, safeMode }: ServiceContext): RepositoryService {
   /** Clients downloading right now, so a second click does not clone the same repositories twice. */
   const downloading = new Set<string>();
   const reportTo = (companyId: string, baseDir: string) => (progress: CloneProgress, target: string) => {
@@ -85,6 +86,7 @@ export function createRepositoryService({ store, paths, secrets, tools, emit, us
       return describeBlockedFolder(target, state, tools.path);
     },
     trashBlockedFolder: async (companyId, rawDir, repoPath, typedName) => {
+      refuseInSafeMode(safeMode);
       if (downloading.has(companyId)) throw new Error('This client is already downloading repositories.');
       const name = repoPath.split('/').at(-1) ?? repoPath;
       if (typedName.trim() !== name) throw new Error(`Type ${name} to confirm.`);

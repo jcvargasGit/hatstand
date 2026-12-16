@@ -47,6 +47,8 @@ export type HatstandPorts = {
   devices?: DevicePort;
   /** The home folder of the person, where ~ points. A test passes a throwaway one. */
   userHome?: string;
+  /** Leaves alone everything outside the data folder. */
+  safeMode?: boolean;
 };
 
 export type Hatstand = {
@@ -66,7 +68,7 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   const store = new Store(paths);
   const secrets = new SecretStore(paths, ports.cipher);
   const tools = await probeShellTools();
-  const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash };
+  const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash, safeMode: ports.safeMode ?? false };
   const protection = createRepoProtection(ctx);
   prepareWorkspace(ctx, { protection });
 

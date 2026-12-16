@@ -75,6 +75,7 @@ export async function startServer({ settings, userHome, log: write = console.log
       emit: hub.emit,
       notify: (notice) => hub.emit('notification', { id: randomUUID(), ...notice }),
       devices: access.port,
+      safeMode: settings.safeMode,
       ...ports,
     });
     undo.push(() => {

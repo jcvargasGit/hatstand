@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { HatstandApi } from '@hatstand/contract/api';
 import type { Company } from '@hatstand/contract/schemas';
 import { DEV_COPY_MESSAGE, isDevCopy } from '../core/dev-copy';
+import { refuseInSafeMode } from '../core/safe-mode';
 import { planningConflict, suggestPlanningPlaces, withPlanningRepo } from '../core/planning';
 import { createPlanningRepo, defaultPlanningFolder } from '../core/planning-repo';
 import { listFolders } from '../core/repo-layout';
@@ -11,7 +12,7 @@ import type { RepoProtection } from './guard';
 
 export type PlanningService = Pick<HatstandApi, 'setPlanningRepo' | 'createPlanningRepo' | 'defaultPlanningFolder' | 'listPlanningFolders'>;
 
-export function createPlanningService({ store, paths, tools, emit, userHome }: ServiceContext, { protection }: { protection: Pick<RepoProtection, 'clearControlRepoHooks' | 'refreshFingerprints'> }): PlanningService {
+export function createPlanningService({ store, paths, tools, emit, userHome, safeMode }: ServiceContext, { protection }: { protection: Pick<RepoProtection, 'clearControlRepoHooks' | 'refreshFingerprints'> }): PlanningService {
   const savePlanningRepo = (company: Company, path: string) => {
     const saved = store.saveCompany(withPlanningRepo(company, path, suggestPlanningPlaces(listFolders(path))));
     protection.clearControlRepoHooks(saved);
@@ -26,6 +27,7 @@ export function createPlanningService({ store, paths, tools, emit, userHome }: S
       savePlanningRepo(company, resolve(rawPath));
     },
     createPlanningRepo: async (companyId, rawPath) => {
+      refuseInSafeMode(safeMode);
       if (isDevCopy()) throw new Error(DEV_COPY_MESSAGE);
       const company = store.readCompany(companyId);
       if (company.planning) throw new Error('This client already has a planning repository.');

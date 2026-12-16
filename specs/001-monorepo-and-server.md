@@ -447,7 +447,7 @@ A few methods change things on the computer outside the data folder. With safe m
 | `createPlanningRepo` | Creates a repository in the chosen folder |
 | `trashBlockedFolder` | Moves a folder to the trash |
 
-It is on unless `HATSTAND_SAFE_MODE=off`, which is for one run. Downloads and `resetClientFolder` work, because they only add a new folder. **It does not limit an agent.**
+It is on unless `HATSTAND_SAFE_MODE=off`, which is for one run. Downloads and `resetClientFolder` work, because they only add a new folder. It also leaves the commit check of other repositories where it is, when a client is removed or a repository stops being one for work. **It does not limit an agent.**
 
 Safe mode is a value in the context of the services, and not `HATSTAND_DEV_COPY`: that variable also turns on the update of the macOS app.
 

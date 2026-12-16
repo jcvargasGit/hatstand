@@ -97,3 +97,35 @@ call getSnapshot '{}'
 ```json expect
 { "ok": true, "result": { "companies": [{ "id": "acme" }] } }
 ```
+
+## Phase 4A: your repositories
+
+Choose a folder as the page does. It gives names, never what is inside a file:
+
+```bash
+call listFolder '{"kind":"directory"}'
+```
+
+```json expect
+{ "ok": true, "result": { "entries": [] } }
+```
+
+Look for the repositories in a folder:
+
+```bash
+call scanRepos '{"dir":"/a/folder/that/is/not/there"}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "REFUSED" } }
+```
+
+Safe mode is on, so nothing outside the data folder changes:
+
+```bash
+call installGuard '{"companyId":"acme"}'
+```
+
+```json expect
+{ "ok": false, "error": { "code": "REFUSED" } }
+```

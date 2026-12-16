@@ -32,7 +32,7 @@ export type ClientServiceDeps = {
   copies: CodeCopies;
 };
 
-export function createClientService({ store, paths, tools, emit, userHome, fetch }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
+export function createClientService({ store, paths, tools, emit, userHome, fetch, safeMode }: ServiceContext, { sessions, copies }: ClientServiceDeps): ClientService {
   return {
     createCompany: async (name, color, origin) => store.createCompany(name, color, origin),
     saveCompany: async (company) => {
@@ -70,7 +70,7 @@ export function createClientService({ store, paths, tools, emit, userHome, fetch
     removeClient: async (companyId, deleteFiles) => {
       if (sessions.hasLiveClientSession(companyId)) throw new Error('Stop this client\'s sessions before removing it.');
       for (const task of store.listTasks(companyId)) await copies.removeCopies(task.id, true);
-      const report = removeClient(store, paths, companyId, deleteFiles);
+      const report = removeClient(store, paths, companyId, deleteFiles, safeMode ? { removeHook: () => false } : {});
       emit('state-changed', null);
       return report;
     },

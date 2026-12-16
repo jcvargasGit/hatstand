@@ -1,5 +1,6 @@
 import type { HatstandApi } from '@hatstand/contract/api';
 import type { Company } from '@hatstand/contract/schemas';
+import { refuseInSafeMode } from '../core/safe-mode';
 import { guardStatus, installGuard, refreshFingerprints, removeControlRepoHooks } from '../core/guard/service';
 import type { ServiceContext } from './context';
 
@@ -13,10 +14,10 @@ export type RepoProtection = {
   refreshAllFingerprints(): void;
 };
 
-export function createRepoProtection({ store, paths, secrets }: Pick<ServiceContext, 'store' | 'paths' | 'secrets'>): RepoProtection {
+export function createRepoProtection({ store, paths, secrets, safeMode }: Pick<ServiceContext, 'store' | 'paths' | 'secrets' | 'safeMode'>): RepoProtection {
   const refresh = (company: Company) => refreshFingerprints(paths, company, secrets.read(company.id));
   return {
-    clearControlRepoHooks: (company) => removeControlRepoHooks(company, store.listCompanies().filter((other) => other.id !== company.id)),
+    clearControlRepoHooks: (company) => safeMode ? [] : removeControlRepoHooks(company, store.listCompanies().filter((other) => other.id !== company.id)),
     refreshFingerprints: refresh,
     refreshAllFingerprints: () => {
       for (const company of store.listCompanies()) {
@@ -30,9 +31,9 @@ export function createRepoProtection({ store, paths, secrets }: Pick<ServiceCont
   };
 }
 
-export type GuardService = Pick<HatstandApi, 'guardStatus' | 'installGuard'>;
+export type GuardService = Pick<HatstandApi, 'guardStatus' | 'installGuard' | 'refreshProtection'>;
 
-export function createGuardService({ store, paths, secrets, tools, emit }: ServiceContext, { protection }: { protection: Pick<RepoProtection, 'clearControlRepoHooks'> }): GuardService {
+export function createGuardService({ store, paths, secrets, tools, emit, safeMode }: ServiceContext, { protection }: { protection: Pick<RepoProtection, 'clearControlRepoHooks' | 'refreshAllFingerprints'> }): GuardService {
   return {
     guardStatus: async (companyId) => {
       const company = store.readCompany(companyId);
@@ -45,6 +46,7 @@ export function createGuardService({ store, paths, secrets, tools, emit }: Servi
       return status;
     },
     installGuard: async (companyId, keepExistingHooks = []) => {
+      refuseInSafeMode(safeMode);
       const company = store.readCompany(companyId);
       protection.clearControlRepoHooks(company);
       const report = installGuard(paths, company, secrets.read(companyId), tools.nodePath, keepExistingHooks);
@@ -52,5 +54,6 @@ export function createGuardService({ store, paths, secrets, tools, emit }: Servi
       emit('state-changed', null);
       return report;
     },
+    refreshProtection: async () => protection.refreshAllFingerprints(),
   };
 }

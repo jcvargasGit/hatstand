@@ -66,6 +66,7 @@ export function makeServiceContext(home: TestHome, secrets = memorySecrets(), fe
     },
     userHome: home.folder('user'),
     fetch,
+    safeMode: false,
     trash: async (path) => {
       const bin = home.folder('trash');
       mkdirSync(bin, { recursive: true });

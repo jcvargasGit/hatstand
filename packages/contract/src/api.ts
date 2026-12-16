@@ -26,6 +26,10 @@ export type Snapshot = {
   clientFolders: Record<string, { knowledge: string; llmConfig: string; planning: string; defaultRoot: string }>;
 };
 
+/** `parent` is null at the top of the disk. */
+export type FolderEntry = { name: string; kind: 'directory' | 'file' };
+export type FolderListing = { path: string; parent: string | null; entries: FolderEntry[] };
+
 export type RepoCandidate = { name: string; path: string };
 
 export type RemoteRepo = {
@@ -283,6 +287,8 @@ export type HatstandApi = {
   isPluginFolder(path: string): Promise<boolean>;
   pickDirectory(title: string): Promise<string | null>;
   pickFile(title: string): Promise<string | null>;
+  /** The names inside a folder of the computer of the server, never their content. Without a path, the home folder. */
+  listFolder(kind: 'directory' | 'file', path?: string): Promise<FolderListing>;
   resolvePath(path: string, kind: 'directory' | 'file'): Promise<string>;
   scanRepos(dir: string): Promise<RepoCandidate[]>;
   isInsideGitRepo(path: string): Promise<boolean>;
@@ -347,6 +353,8 @@ export type HatstandApi = {
   gitIdentityStatus(companyId: string): Promise<GitIdentityStatus>;
   previewGitIdentity(companyId: string, identity: GitIdentityInput): Promise<GitIdentityPreview>;
   applyGitIdentity(companyId: string, identity: GitIdentityInput): Promise<GitIdentityStatus>;
+  /** Lets the commit check know the latest knowledge and keys of every client. */
+  refreshProtection(): Promise<void>;
   planBacklog(companyId: string, taskIds: string[]): Promise<Task>;
   readBacklogPlan(taskId: string): Promise<BacklogPlanReport>;
   saveBacklogPlan(taskId: string, plan: BacklogPlanInput): Promise<BacklogPlanReport>;

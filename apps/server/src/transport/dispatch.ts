@@ -34,6 +34,7 @@ const TELLS_NOBODY: ReadonlySet<MethodName> = new Set<MethodName>([
   'suggestDescription',
   'cancelDescriptionSuggestion',
   'refreshReviews',
+  'refreshProtection',
   'pickDirectory',
   'pickFile',
   'openClientInEditor',

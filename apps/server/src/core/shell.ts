@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { accessSync, constants, readdirSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { RepoCandidate } from '@hatstand/contract/api';
@@ -50,6 +50,7 @@ export function findExecutable(command: string, path: string): string | null {
 }
 
 export function scanRepos(root: string, depth = REPO_SCAN_DEPTH): RepoCandidate[] {
+  if (!existsSync(root)) throw new Error(`There is no folder at ${root}.`);
   const visit = (dir: string, remaining: number): RepoCandidate[] => {
     let entries;
     try {

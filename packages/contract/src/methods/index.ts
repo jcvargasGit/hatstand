@@ -139,6 +139,7 @@ export const methods = defineMethods({
   gitIdentityStatus: read(ofClient),
   previewGitIdentity: read(ofClient, arg('identity', gitIdentityInputSchema)),
   applyGitIdentity: write(ofClient, arg('identity', gitIdentityInputSchema)),
+  refreshProtection: write(),
 
   // Code changes
   planningStatus: read(ofClient),
@@ -192,6 +193,7 @@ export const methods = defineMethods({
   // File choosers
   pickDirectory: write(arg('title', text(0, 200))),
   pickFile: write(arg('title', text(0, 200))),
+  listFolder: read(arg('kind', z.enum(['directory', 'file'])), arg('path', absPath.optional())),
 
   // New task window
   openNewTaskWindow: write(arg('draft', newTaskDraftSchema)),
