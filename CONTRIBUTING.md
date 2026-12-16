@@ -33,7 +33,7 @@ pnpm test:browser   # drives the whole app in a browser with no window, throwawa
 pnpm test:e2e       # the window of Electron, hidden
 ```
 
-CI runs the first three and the browser tests on Linux, for every pull request. macOS and the tests of the window are optional: run `pnpm test:e2e` yourself when you change `apps/desktop`, or start both in CI by hand with `gh workflow run CI --ref <branch>`.
+CI covers the server and the web app, on Linux: lint, types, unit tests and the browser tests. It does not cover the window of Electron, so run `pnpm type-check` and `pnpm test:e2e` yourself when you change `apps/desktop`. To start CI by hand, use `gh workflow run CI --ref <branch>`.
 
 To run them on a Linux machine, see [Getting started](docs/getting-started.md#tests-of-the-whole-app).
 

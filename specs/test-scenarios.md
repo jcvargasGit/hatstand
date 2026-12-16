@@ -8,7 +8,7 @@ Paths start in `apps/server/test/` unless they say otherwise. All run with `pnpm
 
 | Id | Proves | Given, when, then | File | Phase |
 | --- | --- | --- | --- | --- |
-| T1 | 001 #1 | Only the server is installed. Its tests pass and no Electron package is present | CI job `server-only` | 2 |
+| T1 | 001 #1 | Only the server is installed. Its tests pass and no Electron package is present | CI job `server` | 2 |
 | T2 | 001 #2, #3. 002 #2, #5 | Every source file and `package.json` follows the import table | `tests/integration/boundaries.test.ts` | 1 |
 | T3 | 001 #4 | A free port and an empty folder. The server starts, answers, and on `SIGTERM` ends and releases the lock | `start.test.ts` | 2 |
 | T4 | 001 #5 | Every method of the contract is called. None answers `UNKNOWN_METHOD` | `methods.test.ts` | 2 |

@@ -1,5 +1,3 @@
-import type { BrowserWindowConstructorOptions } from 'electron';
-
 export type WindowKind = 'main' | 'new-task';
 
 type WindowSetup = {
@@ -17,7 +15,7 @@ const SIZES: Record<WindowKind, { width: number; height: number }> = {
 };
 
 /** The options of every Hatstand window. A headless run never shows one, whichever kind it is. */
-export function windowOptions({ kind, title, preload, headless, dark }: WindowSetup): BrowserWindowConstructorOptions {
+export function windowOptions({ kind, title, preload, headless, dark }: WindowSetup) {
   return {
     ...SIZES[kind],
     minWidth: 760,

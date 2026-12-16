@@ -93,13 +93,11 @@ They call the app with `window.hatstand.invoke`. In the browser they use `POST /
 
 | Job | What |
 | --- | --- |
-| `checks` | Lint, types, every unit test and the build, with every package, on Linux |
-| `server-only` | Installs only the server, checks that no Electron package is present, and runs its tests |
-| `browser` | `pnpm test:browser`, on Linux |
-| `macos` | Optional, by hand: the same as `checks`, on macOS |
-| `linux` | Optional, by hand: the tests of the window of Electron |
+| `server` | The most important. Installs only the server, checks that no Electron package is present, and runs its types and tests |
+| `web` | Lint, types, and the tests of the web app, the contract and both sides together |
+| `browser` | `pnpm test:browser`, with the server and the web app |
 
-`macos` and `linux` are optional by decision of the person, because daily work is now in the server and the browser. With the tests of the window, `linux` took 17 minutes. The test that reads the workflow changes with them.
+All run on Linux, and none installs Electron. By decision of the person, CI does not cover `apps/desktop` any more, and there is no job on macOS. `pnpm type-check`, `pnpm test:e2e` and `pnpm test:packaged` check it by hand. The test that reads the workflow changes with this.
 
 ## Documents that the work creates
 

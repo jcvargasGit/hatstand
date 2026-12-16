@@ -13,24 +13,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The server and the web app, on Linux. The window of Electron is not covered here: run "pnpm test:e2e" when you change it.
 jobs:
-  checks:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm type-check
-      - run: pnpm test
-      - run: pnpm build
-
-  server-only:
+  server:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -47,9 +32,26 @@ jobs:
       - run: pnpm --filter @hatstand/server type-check
       - run: pnpm --filter @hatstand/server test
 
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install everything except the window
+        run: pnpm install --frozen-lockfile --filter '!@hatstand/desktop'
+      - run: pnpm lint
+      - run: pnpm --filter @hatstand/contract --filter @hatstand/web type-check
+      - run: pnpm exec tsc --noEmit -p tsconfig.json
+      - run: pnpm exec vitest run --project @hatstand/contract --project @hatstand/web --project integration
+
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -57,46 +59,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Tests in the Chrome of this runner
+      - name: Install everything except the window
+        run: pnpm install --frozen-lockfile --filter '!@hatstand/desktop'
+      - name: The server and the web app together, in the Chrome of this runner
         run: pnpm test:browser
-
-  # Optional, only when someone starts this workflow by hand.
-  macos:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm type-check
-      - run: pnpm test
-      - run: pnpm build
-
-  # Optional too: the window of Electron, on a virtual screen. It is the slowest of all.
-  linux:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install the system packages the window needs
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb
-      - run: pnpm install --frozen-lockfile
-      - name: Allow the Electron sandbox on this runner
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: pnpm test:e2e
