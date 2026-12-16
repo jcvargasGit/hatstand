@@ -6,13 +6,14 @@ import { join, resolve } from 'node:path';
 
 const APP_NAME = 'Hatstand.app';
 const root = resolve(import.meta.dirname, '..');
+const desktop = join(root, 'apps', 'desktop');
 const target = process.env.HATSTAND_INSTALL_DIR ?? '/Applications';
 const installed = join(target, APP_NAME);
 const applyOnly = process.argv.includes('--apply');
 const buildOnly = process.argv.includes('--build-only');
 
 const run = (command, args) => {
-  const { status } = spawnSync(command, args, { cwd: root, stdio: 'inherit' });
+  const { status } = spawnSync(command, args, { cwd: desktop, stdio: 'inherit' });
   if (status !== 0) process.exit(status ?? 1);
 };
 

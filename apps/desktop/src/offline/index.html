@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
+    <title>Hatstand</title>
+    <link rel="stylesheet" href="./offline.css" />
+  </head>
+  <body>
+    <main>
+      <h1>The Hatstand server is not running</h1>
+      <p>This window looked for it at <strong id="server"></strong>. On that computer, in the folder of Hatstand, run:</p>
+      <pre><code>pnpm server:start</code></pre>
+      <a id="again" href="#">Try again</a>
+    </main>
+    <script type="module" src="./offline.ts"></script>
+  </body>
+</html>

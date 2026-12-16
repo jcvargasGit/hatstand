@@ -1,0 +1,2 @@
+# The sample key of the WebSocket standard (RFC 6455), in a test. It opens nothing.
+14738be48008722c755fce0c43ac495189334c14:apps/server/test/origins.test.ts:generic-api-key:25

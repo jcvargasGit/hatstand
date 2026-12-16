@@ -2,7 +2,7 @@
 
 **One workspace for all your clients, without mixing their context.**
 
-Hatstand is a desktop workspace for contractors and freelancers who work for several clients at once. Each client gets its own repositories, knowledge, skills, keys, agent account and tasks. An agent working for one client sees only that client, and commit checks help keep client data out of your repositories.
+Hatstand is a workspace for contractors and freelancers who work for several clients at once. Each client gets its own repositories, knowledge, skills, keys, agent account and tasks. An agent working for one client sees only that client, and commit checks help keep client data out of your repositories.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![CI](https://github.com/jcvargasGit/hatstand/actions/workflows/ci.yml/badge.svg)](https://github.com/jcvargasGit/hatstand/actions/workflows/ci.yml)
@@ -38,17 +38,18 @@ You need Git, Node.js 22, pnpm, and [Claude Code](https://claude.ai/code) or Git
 git clone https://github.com/jcvargasGit/hatstand.git
 cd hatstand
 pnpm install
-pnpm dev
+pnpm hatstand
 ```
 
-Linux needs a few more packages. To install it as an app on macOS, or to run it day to day on Linux, see [Getting started](docs/getting-started.md).
+It starts the server and opens Hatstand in your browser. Linux needs a few more packages. To have it in a window of its own, or to use it from another computer, see [Getting started](docs/getting-started.md).
 
 ## Your data stays yours
 
-- Everything about your clients stays in `~/.hatstand`, outside any repository. Hatstand refuses to start if that folder is inside a git repository.
-- Keys are encrypted with your system's secret store: Keychain on macOS, and GNOME Keyring or KWallet on Linux. If there is no secret store, Hatstand refuses to save keys.
+- Everything about your clients stays in a folder of your computer, outside any repository. Hatstand refuses to start if that folder is inside a git repository.
+- Keys are encrypted, and what opens them is in the secret store of your system, or is a passphrase or a file that you choose.
+- Only the browsers you pair can open Hatstand. Each one has its own access, which you can remove.
 - Context reaches the agent through launch flags, so no client file is added to your repositories.
-- Hatstand has no telemetry. It only talks to the services you connect, such as GitHub, GitLab and Jira, and your agents talk to their own providers.
+- Hatstand has no cloud and no telemetry. It only talks to the services you connect, such as GitHub, GitLab and Jira, and your agents talk to their own providers.
 
 These protections prevent accidents. **They are not a security boundary against a hostile agent**, and an agent can read the keys of its client from its environment. Read the [limits](docs/security.md#limits) before you rely on them.
 

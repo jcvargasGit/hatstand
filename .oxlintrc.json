@@ -3,5 +3,5 @@
   "rules": {
     "no-control-regex": "off"
   },
-  "ignorePatterns": ["out/**", "dist/**"]
+  "ignorePatterns": ["**/out/**", "**/dist/**"]
 }

@@ -18,10 +18,10 @@ You need Git, Node.js 22 and pnpm. On Linux you also need a C++ toolchain and a 
 git clone https://github.com/<you>/hatstand.git
 cd hatstand
 pnpm install
-pnpm dev
+pnpm server:sandbox
 ```
 
-`pnpm dev` keeps its data in `~/.hatstand-dev`. Never point a test at `~/.hatstand`, which holds the data of the app you work in.
+The sandbox has made-up data and a fake agent. Open the link it prints. `pnpm server:start` is the real server, with its data in `~/.hatstand-server-dev`, and `pnpm web` reloads the screens while you change them. Never point a test at `~/.hatstand`, which holds the data of the app you work in.
 
 ## Check your work
 
@@ -29,19 +29,20 @@ pnpm dev
 pnpm lint
 pnpm type-check
 pnpm test
-pnpm test:e2e   # builds and drives the real app with a hidden window, throwaway data and a fake agent
+pnpm test:browser   # drives the whole app in a browser with no window, throwaway data and a fake agent
+pnpm test:e2e       # the window of Electron, hidden
 ```
 
-CI runs the first three on macOS and Linux. It runs the end-to-end tests on Linux for every pull request, except those Dependabot opens. It does not run them again when the merge reaches `main`, so run them yourself before you push to `main` without a pull request. To run them in CI by hand, for example on a Dependabot branch, use `gh workflow run CI --ref <branch>`.
+CI covers the server and the web app, on Linux: lint, types, unit tests and the browser tests. It does not cover the window of Electron, so run `pnpm type-check` and `pnpm test:e2e` yourself when you change `apps/desktop`. To start CI by hand, use `gh workflow run CI --ref <branch>`.
 
-To run the end-to-end tests on a Linux machine, see [Getting started](docs/getting-started.md#run-the-end-to-end-tests-on-linux).
+To run them on a Linux machine, see [Getting started](docs/getting-started.md#tests-of-the-whole-app).
 
 ## Code rules
 
 - Prefer readable code over clever code, and pure functions for validators and transformers.
 - Infer types from Zod schemas instead of writing them by hand. Do not use `any`; use `unknown` with a type guard.
 - Add a comment only when the code cannot explain why it does something.
-- Write behavior tests for schemas, main-process logic and components. Do not test page styling.
+- Write behavior tests for schemas, server logic and components. Do not test page styling.
 - Keep platform checks small, and keep macOS and Linux working. See [Architecture](docs/architecture.md).
 
 ## Never commit real data
