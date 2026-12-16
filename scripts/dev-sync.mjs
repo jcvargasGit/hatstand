@@ -1,6 +1,7 @@
 // Copies your real clients and tasks into the folder that the server uses for development. Run "pnpm dev:sync".
 // The real folder is only read. Sessions and worktrees stay out, so nothing done in
 // development can resume a real conversation or delete a real worktree.
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -20,8 +21,9 @@ const stop = (message) => {
 
 function isInUse() {
   try {
-    process.kill(JSON.parse(readFileSync(join(copy, 'run', 'server.lock'), 'utf8')).pid, 0);
-    return true;
+    const { pid, startedAt } = JSON.parse(readFileSync(join(copy, 'run', 'server.lock'), 'utf8'));
+    // As the server writes it. Another program can have the number of a server that was killed.
+    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } }).trim() === startedAt;
   } catch {
     return false;
   }

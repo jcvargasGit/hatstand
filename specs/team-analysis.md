@@ -100,4 +100,6 @@ When everything was built, three reviewers read the branch: the server and its s
 | Specs | A folder with only the server could not run `pnpm server:start`, and `pnpm dev:sync` copied to a folder nothing opens | Both work |
 | Tests | Some rows of the scenarios promised more than their tests did | The tests were added, or the row says what is proven |
 
+A fourth reviewer read only these fixes. A text that the server refuses now stays in its field, a form that is emptied leaves the backlog again, and the page also asks before closing after a refused save.
+
 A call that was already running when the server stops is not waited for after the connections close. It ends with the process.

@@ -30,9 +30,7 @@ export function IdeaDetails({ snapshot, task, onClose, onChanged, onMakeTask }: 
       await changeTask(task.id, texts);
       await onChanged();
     });
-  const { text: title, change: changeTitle, commit: saveTitle } = useEditedText(task.title, async (text) => {
-    if (text.trim()) await save({ title: text.trim(), customTitle: true });
-  });
+  const { text: title, change: changeTitle, commit: saveTitle } = useEditedText(task.title, async (text) => (text.trim() ? save({ title: text.trim(), customTitle: true }) : true));
   const { text: description, change: changeDescription, commit: saveDescription } = useEditedText(task.description, (text) => save({ description: text }));
 
   useEffect(() => {

@@ -87,7 +87,7 @@ It covers the texts that save by themselves: the note of a task, the draft of a 
 
 - A title or a description that waits shows on every screen, also after you leave and come back.
 - A field shows what is saved until you write in it. Leaving a field saves only what you wrote, so a text that got old in one tab never takes the place of a newer one.
-- While a field has text that is not saved, closing the page asks first.
+- While a field has text that is not saved, closing the page asks first. A text that the server refuses stays in its field, with the reason.
 - What has several steps, such as creating a task and starting its session, is refused while there is no connection. It never finishes later by itself.
 
 ### Terminals

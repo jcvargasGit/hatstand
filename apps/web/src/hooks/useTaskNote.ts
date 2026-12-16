@@ -27,6 +27,7 @@ export function useTaskNote(taskId: string): TaskNoteState {
   /** The note the server had when this page last read or saved it. */
   const known = useRef<string | undefined>(undefined);
   const release = useRef<(() => void) | null>(null);
+  const shownTask = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const flush = useCallback(() => {
@@ -46,7 +47,11 @@ export function useTaskNote(taskId: string): TaskNoteState {
     saveText(`note of ${taskId}`, save)
       .then(
         () => setError(null),
-        (caught: unknown) => setError(errorMessage(caught)),
+        (caught: unknown) => {
+          setError(errorMessage(caught));
+          // The note is still on the page, so it is saved again with the next change or on leaving.
+          if (shownTask.current === taskId) unsaved.current ??= note;
+        },
       )
       .finally(() => {
         if (unsaved.current !== null) return;
@@ -78,6 +83,7 @@ export function useTaskNote(taskId: string): TaskNoteState {
 
   useEffect(() => {
     let active = true;
+    shownTask.current = taskId;
     api.readTaskNote(taskId).then(
       (note) => {
         if (!active) return;
@@ -90,6 +96,7 @@ export function useTaskNote(taskId: string): TaskNoteState {
     );
     return () => {
       active = false;
+      shownTask.current = null;
       flush();
     };
   }, [taskId, flush]);

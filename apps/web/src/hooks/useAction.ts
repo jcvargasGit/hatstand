@@ -4,7 +4,8 @@ import { errorMessage } from '../lib/api';
 export function useAction(): {
   error: string | null;
   busy: boolean;
-  run: (action: () => Promise<void>) => Promise<void>;
+  /** Says whether the action worked. When it did not, `error` has the reason. */
+  run: (action: () => Promise<void>) => Promise<boolean>;
 } {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -14,8 +15,10 @@ export function useAction(): {
     setError(null);
     try {
       await action();
+      return true;
     } catch (caught) {
       setError(errorMessage(caught));
+      return false;
     } finally {
       setBusy(false);
     }

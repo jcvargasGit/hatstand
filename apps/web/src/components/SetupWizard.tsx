@@ -132,11 +132,12 @@ function SetupSteps({
   const isLast = step === steps.length - 1;
   const folders = snapshot.clientFolders[company.id];
 
-  const save = (next: Company) =>
-    run(async () => {
+  const save = async (next: Company): Promise<void> => {
+    await run(async () => {
       await api.saveCompany(next);
       await onChanged();
     });
+  };
   const saveContext = (change: Partial<Company['context']>) =>
     void save({ ...company, context: { ...company.context, ...change } });
 

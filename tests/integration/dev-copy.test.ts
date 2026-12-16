@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { takeFolder } from '../../apps/server/src/core/folder-lock';
 import { installPreCommitHook, uninstallPreCommitHook } from '../../apps/server/src/core/guard/install';
 
 let root: string;
@@ -66,10 +67,16 @@ describe('copying real data for development', () => {
   });
 
   it('refuses while a server uses the copy', () => {
-    mkdirSync(join(root, '.hatstand-server-dev/run'), { recursive: true });
-    writeFileSync(join(root, '.hatstand-server-dev/run/server.lock'), JSON.stringify({ pid: process.pid }));
+    const letGo = takeFolder(join(root, '.hatstand-server-dev'));
     expect(sync).toThrow(/Stop it/);
     expect(existsSync(copiedTask())).toBe(false);
+    letGo();
+  });
+
+  it('goes on when the server was killed and another program has its number', () => {
+    mkdirSync(join(root, '.hatstand-server-dev/run'), { recursive: true });
+    writeFileSync(join(root, '.hatstand-server-dev/run/server.lock'), JSON.stringify({ pid: process.pid, startedAt: 'Mon Jan  1 00:00:00 2001' }));
+    expect(sync()).toContain('Copied 1 clients');
   });
 
   it('leaves out the keys that only the server of the real folder can open', () => {

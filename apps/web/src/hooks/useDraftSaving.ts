@@ -40,6 +40,8 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
   const inFlight = useRef<Promise<unknown>>(Promise.resolve());
   const stopped = useRef(!enabled);
   const release = useRef(() => {});
+  /** A form emptied again still has to leave the backlog, also when its first save has no answer yet. */
+  const hadText = useRef(form.draftId !== undefined);
   latest.current = form;
 
   /** A save that does not wait for the connection fails without it, for when something else comes after. */
@@ -61,10 +63,11 @@ export function useDraftSaving(form: NewTaskDraft, enabled: boolean): DraftSavin
 
   const serialized = JSON.stringify({ ...form, draftId: undefined });
   useEffect(() => {
-    if (stopped.current || serialized === saved.current || !hasDraftText(latest.current)) return;
+    hadText.current ||= hasDraftText(latest.current);
+    if (stopped.current || serialized === saved.current || !hadText.current) return;
     const letGo = holdPage();
     release.current = letGo;
-    const timer = setTimeout(() => void save().catch(() => undefined).finally(letGo), DRAFT_SAVE_DELAY_MS);
+    const timer = setTimeout(() => void save().then(letGo, () => undefined), DRAFT_SAVE_DELAY_MS);
     return () => {
       clearTimeout(timer);
       letGo();

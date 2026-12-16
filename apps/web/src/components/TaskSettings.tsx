@@ -18,7 +18,7 @@ type TaskSettingsProps = {
   playbooks: PlaybookSummary[];
   isLive: boolean;
   effectiveAccountId?: string;
-  patch: (change: TaskPatch) => Promise<unknown>;
+  patch: (change: TaskPatch) => Promise<boolean>;
   onGuideChange: (playbookId: string | null) => unknown;
   onChanged: () => Promise<void>;
 };

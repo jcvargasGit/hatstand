@@ -8,8 +8,11 @@ type EditedText = {
   commit: () => void;
 };
 
-/** A text the person can edit. While nobody edits it, it shows what is saved, also when another tab or device changed it. */
-export function useEditedText(saved: string, save: (text: string) => Promise<unknown>): EditedText {
+/**
+ * A text the person can edit. `save` says whether it was saved. A text that was refused stays in its field, and is saved again on leaving it.
+ * While nobody edits it, it shows what is saved, also when another tab or device changed it.
+ */
+export function useEditedText(saved: string, save: (text: string) => Promise<boolean>): EditedText {
   const [shown, setShown] = useState<string | null>(null);
   const unsaved = useRef<string | null>(null);
   const latest = useRef({ saved, save });
@@ -28,7 +31,12 @@ export function useEditedText(saved: string, save: (text: string) => Promise<unk
       if (unsaved.current === null) setShown(null);
     };
     if (text === latest.current.saved) showSaved();
-    else void latest.current.save(text).then(showSaved, showSaved);
+    else {
+      void latest.current.save(text).then((isSaved) => {
+        if (isSaved) showSaved();
+        else unsaved.current ??= text;
+      });
+    }
   }, []);
 
   useEffect(() => commit, [commit]);
