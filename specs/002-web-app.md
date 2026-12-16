@@ -122,7 +122,6 @@ A screen shows the message of `REFUSED`, the first problem of `INVALID_PARAMS`, 
 - **Back saves what you were writing.**
 - **A task goes where it is now.** If it changed its client, the address changes. If it went back to the backlog, the backlog opens.
 - A page that no longer exists shows Today, with a message.
-- Until W4, the Electron app opens a file, which has no addresses, so there the page is only kept in memory.
 
 `http://127.0.0.1:<port>` is the address that Hatstand prints and opens. `localhost` also works, but a browser keeps its storage apart, so it pairs as another device.
 
@@ -141,7 +140,7 @@ type Platform = {
 };
 ```
 
-The answer comes from the server (`computerFeatures`), from `local` in the first message, and from the shell or the browser. Until W4 there is one more, `system-dialogs`, for the Electron app of today.
+The answer comes from the server (`computerFeatures`), from `local` in the first message, and from the shell or the browser.
 
 The screens use these as functions of `lib/platform`, and not as one object, so each one imports only what it needs.
 

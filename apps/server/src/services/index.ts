@@ -22,7 +22,7 @@ import { createGuardService, type RepoProtection } from './guard';
 import { createGuideService } from './guides';
 import type { ComputerService } from './computer';
 import type { KeyProtectionService } from './key-protection';
-import { createNewTaskDraftService, type NewTaskWindows } from './new-task-drafts';
+import { createNewTaskDraftService } from './new-task-drafts';
 import { createPlanningService } from './planning';
 import { createPreferenceService, type PreferenceServiceDeps } from './preferences';
 import { createReleaseService, type InstalledApp } from './release';
@@ -85,7 +85,6 @@ export type ServiceDeps = PreferenceServiceDeps & {
   reviews: Pick<ReviewMonitor, 'all' | 'check' | 'checkAll' | 'get' | 'failureLogs'>;
   suggester: Pick<DescriptionSuggester, 'suggest' | 'cancel' | 'instructionsFor'>;
   backlogChat: Pick<BacklogChat, 'ask' | 'cancel'>;
-  windows: NewTaskWindows;
   drafts?: DraftKeeper;
   installedApp: InstalledApp;
 };

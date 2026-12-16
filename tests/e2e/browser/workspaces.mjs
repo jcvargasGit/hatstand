@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hiddenWindowEnv } from './hidden-window.mjs';
-import { testKeychainEnv } from './platform.mjs';
+import { startApp } from './app.mjs';
 
-const appRoot = new URL('../..', import.meta.url).pathname;
-const { _electron: electron } = createRequire(`${appRoot}package.json`)('playwright-core');
 const shots = process.env.HATSTAND_SHOTS;
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'hatstand-workspaces-')));
 const home = join(root, 'home');
@@ -44,18 +40,13 @@ process.stdin.on('data', (data) => {
 );
 chmodSync(join(bin, 'claude'), 0o755);
 
-const app = await electron.launch({
-  args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'],
-  cwd: appRoot,
-  env: { ...process.env, ...hiddenWindowEnv, ...testKeychainEnv, HATSTAND_HOME: home, HATSTAND_PATH: `${bin}:/usr/bin:/bin`, HATSTAND_NODE: process.execPath, HATSTAND_SKIP_QUIT_PROMPT: '1' },
-});
+const app = await startApp({ home, path: `${bin}:/usr/bin:/bin`, viewport: { width: 1280, height: 900 } });
 
 try {
-  const page = await app.firstWindow();
+  const { page } = app;
   const failures = [];
   page.on('pageerror', (error) => failures.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const invoke = (method, ...args) => page.evaluate(([name, input]) => window.hatstand.invoke(name, ...input), [method, args]);
+  const { invoke } = app;
   const shot = async (name) => {
     if (shots) await page.screenshot({ path: join(shots, `w-${name}.png`) });
   };

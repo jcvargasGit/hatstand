@@ -124,7 +124,6 @@ export function fakeServiceDeps(overrides: Partial<ServiceDeps> = {}): ServiceDe
     backlogChat: { ask: vi.fn(), cancel: vi.fn() },
     stayAwake: { active: false },
     applyStayAwake: vi.fn(),
-    windows: { open: vi.fn(), close: vi.fn() },
     installedApp: { platform: 'linux', isPackaged: false, appRoot: '/app' },
     ...overrides,
   };

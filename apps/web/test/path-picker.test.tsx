@@ -51,17 +51,6 @@ describe('PathPicker', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('adds the folder chosen in the system dialog, and nothing when it is cancelled', async () => {
-    invoke.mockResolvedValueOnce(null);
-    const onSelect = renderPicker();
-    await userEvent.click(screen.getByRole('button', { name: 'Add folder' }));
-    expect(onSelect).not.toHaveBeenCalled();
-
-    invoke.mockResolvedValueOnce('/chosen');
-    await userEvent.click(screen.getByRole('button', { name: 'Add folder' }));
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith('/chosen'));
-  });
-
   it('does not submit a form around it', async () => {
     const onSubmit = vi.fn((event: Event) => event.preventDefault());
     invoke.mockResolvedValue('/docs');

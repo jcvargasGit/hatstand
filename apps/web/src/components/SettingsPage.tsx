@@ -5,7 +5,6 @@ import type { Company } from '@hatstand/contract/schemas';
 import { useAction } from '../hooks/useAction';
 import { useClientReadiness } from '../hooks/useClientReadiness';
 import { api } from '../lib/api';
-import { can } from '../lib/platform/platform';
 import { plural } from '../lib/text';
 import { AccountsSection } from './AccountsSection';
 import { ClientAvatar } from './ClientAvatar';
@@ -68,8 +67,8 @@ export function SettingsPage({ snapshot, onChanged, onOpenClient, onAddClient }:
       <StayAwakeSection />
       <NewTasksSection enabled={snapshot.guideNewTasks} onChanged={onChanged} />
       <AutoSendSection enabled={snapshot.autoSendPrompt} onChanged={onChanged} />
-      {!can('system-dialogs') && <NotificationsSection />}
-      {!can('system-dialogs') && <KeyProtectionSection />}
+      <NotificationsSection />
+      <KeyProtectionSection />
       <FlagsSection flags={snapshot.flags} onChanged={onChanged} />
       <section className="settings-group" aria-labelledby="settings-clients">
         <h2 id="settings-clients">Clients</h2>
@@ -128,7 +127,7 @@ export function SettingsPage({ snapshot, onChanged, onOpenClient, onAddClient }:
           </ul>
         </section>
       )}
-      {!can('system-dialogs') && <DevicesSection />}
+      <DevicesSection />
       <AccountsSection snapshot={snapshot} onChanged={onChanged} />
       </div>
     </main>

@@ -4,13 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assertOutsideGit, dataPaths, resolveUserPath, type DataPaths } from '../src/core/paths';
-import { cipherVault, SecretStore, type SecretCipher } from '../src/core/secrets';
+import { secretsSchema, SecretStore, type SecretVault } from '../src/core/secrets';
 import { slugify, Store } from '../src/core/store';
 
-const reversingCipher: SecretCipher = {
-  encrypt: (plain) => Buffer.from([...plain].reverse().join('')),
-  decrypt: (sealed) => [...sealed.toString()].reverse().join(''),
-};
+const reversed = (text: string) => [...text].reverse().join('');
+/** Writes the values backwards, so a test can see that they are never plain. */
+const reversingVault = (paths: DataPaths): SecretVault => ({
+  isOpen: () => true,
+  prepare: async () => {},
+  read: (companyId) => (existsSync(paths.sealedKeysFile(companyId)) ? secretsSchema.parse(JSON.parse(reversed(readFileSync(paths.sealedKeysFile(companyId), 'utf8')))) : {}),
+  write: (companyId, values) => writeFileSync(paths.sealedKeysFile(companyId), reversed(JSON.stringify(values))),
+});
 
 let home: string;
 let paths: DataPaths;
@@ -484,11 +488,11 @@ describe('epics and subtasks', () => {
 
 describe('SecretStore', () => {
   it('never writes plain values and keeps clients apart', () => {
-    const secrets = new SecretStore(paths, cipherVault(paths, reversingCipher));
+    const secrets = new SecretStore(paths, reversingVault(paths));
     store.createCompany('Acme', '#112233');
     secrets.merge('acme', { JIRA_API_TOKEN: 'plain-value' });
 
-    expect(readFileSync(paths.secretsFile('acme'), 'utf8')).not.toContain('plain-value');
+    expect(readFileSync(paths.sealedKeysFile('acme'), 'utf8')).not.toContain('plain-value');
     expect(secrets.read('acme')).toEqual({ JIRA_API_TOKEN: 'plain-value' });
     expect(secrets.read('other')).toEqual({});
     expect(secrets.names('acme')).toEqual(['JIRA_API_TOKEN']);
@@ -505,11 +509,11 @@ describe('what the SecretStore knows about each key', () => {
 
   beforeEach(() => {
     clock = new Date('2026-11-18T10:00:00.000Z');
-    secrets = new SecretStore(paths, cipherVault(paths, reversingCipher), () => clock);
+    secrets = new SecretStore(paths, reversingVault(paths), () => clock);
     store.createCompany('Acme', '#112233');
   });
 
-  it('keeps when a key was saved next to secrets.enc, and never its value', () => {
+  it('keeps when a key was saved next to the sealed keys, and never its value', () => {
     secrets.merge('acme', { GITHUB_TOKEN: 'plain-value', ACME_API_TOKEN: 'other-value' });
     expect(secrets.list('acme')).toEqual([
       { name: 'ACME_API_TOKEN', savedAt: '2026-11-18T10:00:00.000Z' },

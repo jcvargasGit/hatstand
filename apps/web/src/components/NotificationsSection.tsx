@@ -12,6 +12,7 @@ const HINTS = {
 export function NotificationsSection() {
   const state = useNotificationState();
   const { error, busy, run } = useAction();
+  if (state === 'always') return null;
   return (
     <section className="settings-section stacked" aria-labelledby="settings-notifications">
       <h2 id="settings-notifications">

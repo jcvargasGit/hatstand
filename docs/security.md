@@ -13,16 +13,31 @@ To report a problem, see [SECURITY.md](../SECURITY.md).
 
 ## How clients stay apart
 
-An agent starts from a short allowlist of environment variables, then gets the keys of its client. Keys of other clients, and anything else in the app's environment, do not reach it. Each session also gets only that client's knowledge and skills.
+An agent starts from a short allowlist of environment variables, then gets the keys of its client. Keys of other clients, and anything else in the environment of the server, do not reach it. Each session also gets only that client's knowledge and skills.
 
 ## How keys are stored
 
-Keys are saved in `secrets.enc`, encrypted with Electron's `safeStorage`:
+Keys are saved in `secrets.v2.enc`, one file for each client, encrypted with AES-256-GCM. One data key opens them all, and you choose in **Settings** what protects it:
 
-- **macOS:** the Keychain. macOS asks once for access when you save your first key.
-- **Linux:** GNOME Keyring, KWallet or another store that Electron supports. If there is none, Electron would fall back to a fixed password, so Hatstand refuses to save keys and tells you why. See [Getting started](getting-started.md#linux).
+- **The keychain of the system:** Keychain on macOS, and GNOME Keyring or KWallet on Linux.
+- **A passphrase:** you write it in the browser each time the server starts. Hatstand never saves it, and cannot recover it.
+- **A key file:** outside the data folder, so a copy of the data does not open the keys.
 
-Next to it, `keys.yaml` keeps what Hatstand knows about each key that is not secret: its name, when it was saved, your note, and what the provider answered the last time it was checked, with the expiry date if it gave one. It never holds a value, and it is not encrypted, so do not write a secret in a note. The interface never receives a value either.
+While the keys are closed, Hatstand works, and what needs a key asks for it.
+
+Next to it, `keys.yaml` keeps what Hatstand knows about each key that is not secret: its name, when it was saved, your note, and what the provider answered the last time it was checked, with the expiry date if it gave one. It never holds a value, and it is not encrypted, so do not write a secret in a note. The interface never receives a value either, and the log of the server has only the name of each method and how it ended.
+
+## Who can open Hatstand
+
+**Whoever enters can run commands on the computer of the server**, because that is what an agent does. So the door is narrow:
+
+- The server listens only to its own computer. It refuses to start with the address of another one that has no HTTPS.
+- Each browser is a device that you pair with a code. The code works once, for 5 minutes. The access of a device is saved only as a hash, ends after 30 days without use, and you can remove it in **Settings**, which closes its terminals at once.
+- A page of another site cannot use the server: it checks the address of each request, and the access never travels in a cookie or in an address.
+- Every call is checked against the schema of its arguments, and paths must belong to the client.
+- Safe mode, on unless you turn it off, refuses what changes things outside the data folder. It does not limit an agent.
+
+The window of Electron is one more device, with no extra permission. It opens only the server, and sends web links to your browser.
 
 ## What leaves your computer
 
@@ -30,6 +45,8 @@ Hatstand has no telemetry. It connects to the services you set up: GitHub, GitLa
 
 ## Limits
 
+- A program that runs as your user can read the data folder, and the access of the terminal in it. Hatstand does not protect you from your own computer.
+- A browser keeps its access and the text not saved yet. If you lose a computer, remove it in **Settings**.
 - The check runs where it is installed. Use **Protect repositories** in each client's Protection step, and again after your knowledge changes or you add repositories. The step lists any repository left unprotected and why.
 - A repository that already has a pre-commit hook, or uses a shared hooks folder, is reported and left unchanged.
 - Only exact matches count. Rewritten knowledge, or a key split across lines, is not detected.

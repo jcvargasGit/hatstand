@@ -1,13 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { Bridge } from '@hatstand/contract/api';
+import type { HatstandShell } from '@hatstand/contract/shell';
+import { CHANNELS } from '../channels';
 
-const bridge: Bridge = {
-  invoke: ((method: string, ...args: unknown[]) => ipcRenderer.invoke('hatstand', method, args)) as Bridge['invoke'],
-  on(event, listener) {
-    const wrapped = (_event: IpcRendererEvent, payload: Parameters<typeof listener>[0]) => listener(payload);
-    ipcRenderer.on(event, wrapped);
-    return () => ipcRenderer.removeListener(event, wrapped);
+const shell: HatstandShell = {
+  version: 1,
+  notify: (notice) => ipcRenderer.send(CHANNELS.notify, notice),
+  onNotificationClick(listener) {
+    const wrapped = (_event: IpcRendererEvent, taskId: string) => listener(taskId);
+    ipcRenderer.on(CHANNELS.notificationClick, wrapped);
+    return () => ipcRenderer.removeListener(CHANNELS.notificationClick, wrapped);
   },
+  setWaitingCount: (count) => ipcRenderer.send(CHANNELS.waitingCount, count),
 };
 
-contextBridge.exposeInMainWorld('hatstand', bridge);
+contextBridge.exposeInMainWorld('hatstandShell', shell);

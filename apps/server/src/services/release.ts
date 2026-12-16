@@ -5,7 +5,7 @@ import type { ServiceContext } from './context';
 
 export type ReleaseService = Pick<HatstandApi, 'getReleaseStatus' | 'startRelease'>;
 
-/** What the running app knows about itself. The composition root reads it from Electron; a test passes plain values. */
+/** What the running app knows about itself. The server has no app to update; a test passes plain values. */
 export type InstalledApp = {
   platform: NodeJS.Platform;
   isPackaged: boolean;

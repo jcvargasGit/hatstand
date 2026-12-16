@@ -5,8 +5,6 @@ directories:
 files:
   - out/**
   - package.json
-asarUnpack:
-  - '**/node_modules/node-pty/**'
 npmRebuild: false
 mac:
   category: public.app-category.developer-tools

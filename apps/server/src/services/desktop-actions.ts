@@ -5,7 +5,7 @@ import type { ServiceContext } from './context';
 import { createDesktopTargets, webLink } from './desktop-targets';
 import type { DesktopMethod } from './index';
 
-/** How this computer shows things to the person. Electron answers with its own windows; the server with the commands of the system. */
+/** How this computer shows things to the person. The server uses the commands of the system. */
 export type DesktopPort = {
   /** Why nothing can be opened on this computer, or null when it can. */
   unavailable?(): string | null;

@@ -2,15 +2,12 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hiddenWindowEnv } from './hidden-window.mjs';
 import { chooseRepositories } from './task-form.mjs';
-import { shortcut, testKeychainEnv } from './platform.mjs';
+import { startApp } from './app.mjs';
+import { shortcut } from './platform.mjs';
 
-const appRoot = new URL('../..', import.meta.url).pathname;
-const { _electron: electron } = createRequire(`${appRoot}package.json`)('playwright-core');
 const shots = process.env.HATSTAND_SHOTS;
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'hatstand-review-')));
 const home = join(root, 'home');
@@ -72,20 +69,13 @@ const editorLog = join(root, 'editor.log');
 writeFileSync(join(bin, 'code'), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${editorLog}"\n`);
 chmodSync(join(bin, 'code'), 0o755);
 
-const launch = () =>
-  electron.launch({
-    args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'],
-    cwd: appRoot,
-    env: { ...process.env, ...hiddenWindowEnv, ...testKeychainEnv, HATSTAND_HOME: home, HATSTAND_PATH: `${bin}:/usr/bin:/bin`, HATSTAND_NODE: process.execPath, HATSTAND_SKIP_QUIT_PROMPT: '1' },
-  });
 
-let app = await launch();
+const app = await startApp({ home, path: `${bin}:/usr/bin:/bin`, viewport: { width: 1280, height: 860 } });
 try {
-  let page = await app.firstWindow();
+  const { page } = app;
   const failures = [];
   page.on('pageerror', (error) => failures.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 860 });
-  const invoke = (method, ...args) => page.evaluate(([name, input]) => window.hatstand.invoke(name, ...input), [method, args]);
+  const { invoke } = app;
   const shot = async (name) => {
     if (shots) await page.screenshot({ path: join(shots, `r-${name}.png`) });
   };
@@ -345,6 +335,7 @@ try {
   execFileSync('git', ['add', '.'], { cwd: secondCopy.path });
   execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@e.dev', 'commit', '-qm', 'work'], { cwd: secondCopy.path });
   await page.reload();
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
   await lane('ready').getByText('Second task').waitFor({ timeout: 15000 }).catch(async () => {
     await invoke('refreshReviews');
   });
@@ -614,11 +605,7 @@ try {
   await page.getByRole('button', { name: 'Today', exact: true }).click();
 
   // Everything survives a restart.
-  await app.close();
-  app = await launch();
-  page = await app.firstWindow();
-  page.on('pageerror', (error) => failures.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 860 });
+  await app.restart();
   await page.locator('.lane-next').waitFor();
   assert.equal(readFileSync(join(home, 'preferences.yaml'), 'utf8').includes('todayLayout: board'), true);
   await page.getByRole('button', { name: /2 items? in your backlog|1 item in your backlog/ }).waitFor();

@@ -3,7 +3,7 @@ import { HatstandError } from '../core/errors';
 
 export type DeviceService = Pick<HatstandApi, 'listDevices' | 'createPairingCode' | 'removeDevice'>;
 
-/** The devices that can use the server. The Electron app of today has none. */
+/** The devices that can use the server. */
 export type DevicePort = {
   list(): DeviceInfo[];
   invite(): PairingInvite;

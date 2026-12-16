@@ -45,10 +45,11 @@ describe('every method', () => {
 
   it('is answered by something: none is waiting for its phase', async () => {
     const home = makeHome();
+    const unused = () => Promise.reject(new Error('Nothing calls this here.'));
     const hatstand = await createHatstand({
       home: home.paths.home,
       userHome: home.folder('user'),
-      keys: { cipher: { encrypt: Buffer.from, decrypt: String } },
+      keys: { vault: { isOpen: () => true, prepare: unused, read: () => ({}), write: () => {} }, protection: { status: unused, unlock: unused, choose: unused }, onOpen: () => {} },
       emit: () => {},
       notify: () => {},
       ...serverPorts({ path: '', nodePath: '' }),

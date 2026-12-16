@@ -7,13 +7,10 @@ import { promisify } from 'node:util';
 import { chmodSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join, normalize, resolve } from 'node:path';
-import { _electron as electron } from 'playwright-core';
-import { hiddenWindowEnv } from './hidden-window.mjs';
+import { join, normalize } from 'node:path';
 import { chooseRepositories } from './task-form.mjs';
-import { testKeychainEnv } from './platform.mjs';
+import { startApp } from './app.mjs';
 
-const appRoot = resolve(import.meta.dirname, '../..');
 const shots = process.env.HATSTAND_SHOTS;
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'hatstand-onboarding-')));
 const home = join(root, 'home');
@@ -105,25 +102,12 @@ const shot = async (page, name) => {
 const gitConfig = join(root, 'gitconfig');
 writeFileSync(gitConfig, '[user]\n  name = Test Person\n  email = person@zenith.test\n');
 
-const app = await electron.launch({
-  args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'],
-  cwd: appRoot,
-  env: {
-    ...process.env,
-    ...hiddenWindowEnv, ...testKeychainEnv,
-    HATSTAND_HOME: home,
-    HATSTAND_PATH: `${bin}:/usr/bin:/bin`,
-    HATSTAND_NODE: process.execPath,
-    HATSTAND_SKIP_QUIT_PROMPT: '1',
-    GIT_CONFIG_GLOBAL: gitConfig,
-  },
-});
+const app = await startApp({ home, path: `${bin}:/usr/bin:/bin`, viewport: { width: 1440, height: 900 }, env: { GIT_CONFIG_GLOBAL: gitConfig } });
 
+const { page, invoke } = app;
 const failures = [];
 try {
-  const page = await app.firstWindow();
   page.on('pageerror', (error) => failures.push(`page error: ${error.message}`));
-  await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.getByRole('heading', { name: 'Add your first client' }).waitFor();
   await page.getByLabel('Client or project name').fill('Zenith Labs');
@@ -163,7 +147,7 @@ try {
   assert.equal(readFileSync(join(gallery, 'README.md'), 'utf8'), 'zenith/gallery-api\n');
   assert.ok(existsSync(join(target, 'web', 'portal', 'README.md')));
   const companyDir = join(home, 'companies', 'zenith-labs');
-  for (const file of [join(gallery, '.git', 'config'), join(companyDir, 'company.yaml'), join(companyDir, 'secrets.enc')]) {
+  for (const file of [join(gallery, '.git', 'config'), join(companyDir, 'company.yaml'), join(companyDir, 'secrets.v2.enc')]) {
     assert.ok(!readFileSync(file).includes(GOOD_TOKEN), `${file} must not contain the token in the clear`);
   }
 
@@ -243,12 +227,9 @@ try {
   assert.equal(inPlanningRepo('rev-list', '--count', 'HEAD'), '1');
   assert.equal(inPlanningRepo('log', '-1', '--format=%ae'), 'person@zenith.test');
   assert.equal(inPlanningRepo('remote'), '');
-  const planningFacts = await page.evaluate(async () => {
-    const { companies } = await window.hatstand.invoke('getSnapshot');
-    const client = companies.find((item) => item.id === 'zenith-labs');
-    const files = await window.hatstand.invoke('listClientFiles', 'zenith-labs');
-    return { planning: client.planning.path, repositories: client.projects.map((repo) => repo.path), documents: files.filter((file) => file.scope === 'planning').map((file) => file.name) };
-  });
+  const zenith = (await invoke('getSnapshot')).companies.find((item) => item.id === 'zenith-labs');
+  const files = await invoke('listClientFiles', 'zenith-labs');
+  const planningFacts = { planning: zenith.planning.path, repositories: zenith.projects.map((repo) => repo.path), documents: files.filter((file) => file.scope === 'planning').map((file) => file.name) };
   assert.equal(planningFacts.planning, planningRepo);
   assert.ok(!planningFacts.repositories.includes(planningRepo), 'it is not offered as a repository for tasks');
   assert.deepEqual(planningFacts.documents.sort(), ['README.md', 'templates/decision.md', 'templates/spec.md']);
@@ -300,7 +281,7 @@ try {
   await page.getByRole('heading', { name: 'Task guides' }).waitFor();
   await page.getByRole('button', { name: 'Customize Investigate a bug' }).click();
   await page.getByText('Customized for this client').waitFor();
-  const guideFile = (await page.evaluate(() => window.hatstand.invoke('listPlaybooks', 'zenith-labs'))).playbooks.find((guide) => guide.file)?.file;
+  const guideFile = (await invoke('listPlaybooks', 'zenith-labs')).playbooks.find((guide) => guide.file)?.file;
   await page.waitForTimeout(500);
   assert.ok(readFileSync(editorLog, 'utf8').includes(guideFile), 'a customized guide opens in the editor');
   const guideText = readFileSync(guideFile, 'utf8');
@@ -317,8 +298,9 @@ try {
   const protectedLines = () => JSON.parse(readFileSync(join(home, 'guard', 'zenith-labs.json'), 'utf8')).lineHashes;
   writeFileSync(join(companyDir, 'knowledge', 'edited.md'), `${editedLine}\n`);
   assert.equal(protectedLines().includes(editedHash), false);
-  await app.evaluate(({ app }) => app.emit('browser-window-focus'));
-  assert.ok(protectedLines().includes(editedHash), 'coming back to the app updates commit protection');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  for (let tries = 0; tries < 50 && !protectedLines().includes(editedHash); tries += 1) await page.waitForTimeout(100);
+  assert.ok(protectedLines().includes(editedHash), 'coming back to the page updates commit protection');
   await shot(page, '7d-guides');
   await page.getByRole('button', { name: 'Continue' }).click();
 
@@ -328,12 +310,9 @@ try {
   writeFileSync(join(companyDir, 'instructions.md'), 'Always run the gallery tests before finishing.\n');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await setup.getByText('83%').waitFor();
-  await page.evaluate(async () => {
-    const { companies } = await window.hatstand.invoke('getSnapshot');
-    const company = companies.find((item) => item.name === 'Zenith Labs');
-    await window.hatstand.invoke('saveCompany', { ...company, gitIdentity: { name: 'Dev', email: 'dev@zenith.example', folder: '~/zenith/', appliedAt: 'now' } });
-    window.dispatchEvent(new Event('focus'));
-  });
+  const unsigned = (await invoke('getSnapshot')).companies.find((item) => item.name === 'Zenith Labs');
+  await invoke('saveCompany', { ...unsigned, gitIdentity: { name: 'Dev', email: 'dev@zenith.example', folder: '~/zenith/', appliedAt: 'now' } });
+  await comeBack();
   await setup.getByText('100%').waitFor();
   await page.getByRole('heading', { name: 'Review' }).waitFor();
   await shot(page, '6i-review');
@@ -390,12 +369,11 @@ try {
   await shot(page, '8d-closed-tab');
 
   // A long title and description are cut with an ellipsis, so the page never scrolls sideways.
-  const changeGalleryTask = (title, patch) =>
-    page.evaluate(async ([current, change]) => {
-      const { tasks } = await window.hatstand.invoke('getSnapshot');
-      await window.hatstand.invoke('updateTask', tasks.find((item) => item.title === current).id, change);
-      window.dispatchEvent(new Event('focus'));
-    }, [title, patch]);
+  const changeGalleryTask = async (title, patch) => {
+    const { tasks } = await invoke('getSnapshot');
+    await invoke('updateTask', tasks.find((item) => item.title === title).id, patch);
+    await comeBack();
+  };
   const longTitle = 'Check the gallery export again '.repeat(8).trim();
   const longSummary = 'The export drops rows when a photo has no caption '.repeat(6).trim();
   await changeGalleryTask('Check the gallery export again', { title: longTitle, description: `## ${longSummary}\n\nMore details.` });
@@ -482,7 +460,7 @@ try {
   await guideBar.getByText('The agent finished this step').waitFor();
   await guideBar.getByRole('button', { name: '1 Read the PR, finished' }).waitFor();
   assert.ok(await nextStep.isEnabled(), 'Next step waits for the person');
-  const guideOf = async () => (await page.evaluate(() => window.hatstand.invoke('getSnapshot'))).tasks.find((item) => item.title === 'Review the gallery PR').guide;
+  const guideOf = async () => (await invoke('getSnapshot')).tasks.find((item) => item.title === 'Review the gallery PR').guide;
   assert.equal((await guideOf()).current, 0, 'the agent finishing a step does not move the guide');
   // A later step the agent did along the way shows as finished too, and stays with the task.
   execFileSync('hatstand-step-done', ['3'], { env: guideLaunch.env });
@@ -548,7 +526,7 @@ try {
   const [removed] = readdirSync(join(companyDir, '..', '..', 'removed'));
   const keptFolder = join(companyDir, '..', '..', 'removed', removed);
   assert.ok(existsSync(join(keptFolder, 'instructions.md')), 'files are kept');
-  assert.ok(!existsSync(join(keptFolder, 'secrets.enc')), 'keys are not kept');
+  assert.ok(!existsSync(join(keptFolder, 'secrets.v2.enc')), 'keys are not kept');
   assert.equal(readFileSync(join(target, 'web', 'portal', '.git', 'hooks', 'pre-commit'), 'utf8'), '#!/bin/sh\nexit 0\n', 'the previous hook is back');
   assert.ok(existsSync(join(target, 'web', 'portal', '.git')), 'repositories stay');
   assert.deepEqual(failures, []);

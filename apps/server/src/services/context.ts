@@ -5,7 +5,7 @@ import type { SecretStore } from '../core/secrets';
 import type { ShellTools } from '../core/shell';
 import type { Store } from '../core/store';
 
-/** Tells every window about a change. The composition root sends it through Electron; a test can record it. */
+/** Tells every window about a change. The server sends it to every page; a test can record it. */
 export type Emit = <E extends keyof HatstandEvents>(event: E, payload: HatstandEvents[E]) => void;
 
 export type Callers = {
@@ -23,7 +23,7 @@ export const keyOfCaller = (callers: Callers, key: string): string => {
 };
 
 /**
- * What the services share. Only src/container.ts builds it, so no service imports Electron,
+ * What the services share. Only src/container.ts builds it, so no service reaches for the server,
  * and a test builds one from a throwaway Store and fakes.
  */
 export type ServiceContext = {
@@ -42,6 +42,6 @@ export type ServiceContext = {
   safeMode: boolean;
   /** Keeps apart the calls that change the same task or client. */
   lanes: Lanes;
-  /** Who is calling. The Electron app has one person and one window of each thing, so there it says nothing. */
+  /** Who is calling. With ONE_PERSON there is only one page, as in a test. */
   callers: Callers;
 };

@@ -3,13 +3,15 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bridge, ComputerFeatures } from '@hatstand/contract/api';
+import type { HatstandShell } from '@hatstand/contract/shell';
 import { KeyProtectionSection } from '../src/components/KeyProtectionSection';
+import { NotificationsSection } from '../src/components/NotificationsSection';
 import { OpenInEditorButton } from '../src/components/OpenInEditorButton';
 import { PathPicker } from '../src/components/PathPicker';
 import { UnlockKeysDialog } from '../src/components/UnlockKeysDialog';
 import { api } from '../src/lib/api';
 import { CallFailed } from '../src/lib/connection/call-failed';
-import { notify, onNotificationClick, turnNotifications } from '../src/lib/platform/notifications';
+import { notify, onNotificationClick, showWaitingCount, turnNotifications } from '../src/lib/platform/notifications';
 import { can, learnFeatures, newTaskShortcut, openDraftTab, openedHere } from '../src/lib/platform/platform';
 
 const server = vi.hoisted(() => ({ connection: null as { server(): { version: string; local: boolean } } | null }));
@@ -20,10 +22,17 @@ const answers = (given: Record<string, unknown>) => invoke.mockImplementation(as
 const inBrowser = (local: boolean) => {
   server.connection = { server: () => ({ version: '1', local }) };
 };
+/** The page is in the window of the desktop. */
+const inWindow = () => {
+  const shell = { version: 1, notify: vi.fn(), onNotificationClick: vi.fn(() => () => {}), setWaitingCount: vi.fn() } satisfies HatstandShell;
+  window.hatstandShell = shell;
+  return shell;
+};
 const features = (desktopSession: ComputerFeatures['desktopSession']) => ({ desktopSession }) as ComputerFeatures;
 
 beforeEach(() => {
   server.connection = null;
+  delete window.hatstandShell;
   invoke.mockReset();
   window.hatstand = { invoke, on: () => () => {} } as unknown as Bridge;
   learnFeatures(features({ ok: true }));
@@ -37,7 +46,6 @@ afterEach(() => {
 
 describe('what this device can do', () => {
   it('opens things on the computer of the server only from that computer, and when it has a desktop', () => {
-    expect(can('open-on-server')).toBe(true);
     inBrowser(true);
     expect([can('open-on-server'), can('reserved-shortcuts')]).toEqual([true, false]);
     learnFeatures(features({ ok: false, reason: 'There is no desktop session.' }));
@@ -56,9 +64,10 @@ describe('what this device can do', () => {
   });
 
   it('does not offer the shortcut that a browser keeps', () => {
-    expect(newTaskShortcut()).toBeTruthy();
     inBrowser(true);
     expect(newTaskShortcut()).toBeUndefined();
+    inWindow();
+    expect(newTaskShortcut()).toBeTruthy();
   });
 });
 
@@ -149,6 +158,34 @@ describe('a task being written in its own tab', () => {
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
     await expect(openDraftTab(() => Promise.reject(new Error('No.')), String)).rejects.toThrow('No.');
     expect(tab.close).toHaveBeenCalled();
+  });
+});
+
+describe('in the window of the desktop', () => {
+  it('opens the address of the draft once it is saved, and never an empty window', async () => {
+    inBrowser(true);
+    inWindow();
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await openDraftTab(async () => {
+      expect(open).not.toHaveBeenCalled();
+      return 'draft-1';
+    }, (id) => `/new/${id}`);
+    expect(open).toHaveBeenCalledExactlyOnceWith(`${location.origin}/new/draft-1`, '_blank');
+    expect(openedHere('draft-1')).toBe(true);
+  });
+
+  it('shows notices with no permission to ask for, and the sessions that wait on its icon', () => {
+    const shell = inWindow();
+    const notice = { id: 'n1', title: 'A session is waiting for you', body: 'Pay faster', taskId: '7' };
+    notify(notice);
+    expect(shell.notify).toHaveBeenCalledExactlyOnceWith(notice);
+    const opened = vi.fn();
+    onNotificationClick(opened);
+    expect(shell.onNotificationClick).toHaveBeenCalledWith(opened);
+    showWaitingCount(2);
+    expect(shell.setWaitingCount).toHaveBeenCalledWith(2);
+    const { container } = render(<NotificationsSection />);
+    expect(container.childElementCount).toBe(0);
   });
 });
 

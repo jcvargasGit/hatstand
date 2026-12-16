@@ -14,12 +14,8 @@ export const RULES: Record<string, Rule> = {
   'packages/contract': { allowed: [], electron: false, node: false },
   'apps/server': { allowed: ['@hatstand/contract'], electron: false, node: true },
   'apps/web': { allowed: ['@hatstand/contract'], electron: false, node: false },
-  // Until phase W4, the Electron app of today builds its parts with the container of the server.
-  'apps/desktop': { allowed: ['@hatstand/contract', '@hatstand/server/container'], electron: true, node: true },
+  'apps/desktop': { allowed: ['@hatstand/contract'], electron: true, node: true },
 };
-
-/** Development dependencies that only a build reads: the Electron app packs the screens of the web app until phase W4. */
-const BUILD_ONLY: Record<string, string[]> = { 'apps/desktop': ['@hatstand/server', '@hatstand/web'] };
 
 const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const SKIPPED = new Set(['node_modules', 'dist', 'out']);
@@ -79,7 +75,7 @@ export function findProblems(root: string, name: string, rule: Rule): string[] {
 
   const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
   const dependencies = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].flatMap((kind) => Object.keys(manifest[kind] ?? {}));
-  const allowedPackages = [...rule.allowed, ...(BUILD_ONLY[name] ?? [])].map((entry) => entry.split('/').slice(0, 2).join('/'));
+  const allowedPackages = rule.allowed.map((entry) => entry.split('/').slice(0, 2).join('/'));
   const inManifest = dependencies.flatMap((dependency) => {
     if (isElectron(dependency) && !rule.electron) return [`${name}/package.json: ${dependency} is Electron`];
     if (dependency.startsWith('@hatstand/') && !allowedPackages.includes(dependency)) return [`${name}/package.json: ${dependency} is not allowed here`];

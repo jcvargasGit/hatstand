@@ -32,7 +32,7 @@ export function TerminalView({ sessionId, focusRequest = 0 }: { sessionId: strin
     terminal.loadAddon(fit);
     terminal.loadAddon(new Unicode11Addon());
     terminal.unicode.activeVersion = '11';
-    terminal.loadAddon(new WebLinksAddon((_event, url) => void openLink(url).catch(() => undefined)));
+    terminal.loadAddon(new WebLinksAddon((_event, url) => openLink(url)));
     terminal.attachCustomKeyEventHandler((event) => {
       const sequence = terminalKeySequence(event);
       if (sequence === null) return true;

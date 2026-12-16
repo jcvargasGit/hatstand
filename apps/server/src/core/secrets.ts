@@ -5,25 +5,6 @@ import { keyDetailsFileSchema, type KeyCheck, type KeyDetails, type KeyInfo } fr
 import type { DataPaths } from './paths';
 import { writePrivateFile } from './store';
 
-export type SecretCipher = {
-  encrypt(plain: string): Buffer;
-  decrypt(sealed: Buffer): string;
-};
-
-type StorageFacts = {
-  platform: NodeJS.Platform;
-  encryptionAvailable: boolean;
-  linuxBackend?: string;
-};
-
-// On Linux without a secret store, Electron reports encryption as available and uses a fixed password.
-const UNSAFE_LINUX_BACKENDS = new Set(['basic_text', 'unknown']);
-
-export function canEncryptSafely({ platform, encryptionAvailable, linuxBackend }: StorageFacts): boolean {
-  if (!encryptionAvailable) return false;
-  return platform !== 'linux' || !UNSAFE_LINUX_BACKENDS.has(linuxBackend ?? 'unknown');
-}
-
 export const secretsSchema = z.record(z.string(), z.string());
 
 /** Where the values of the keys are kept, sealed. */
@@ -36,17 +17,6 @@ export type SecretVault = {
   read(companyId: string): Record<string, string>;
   write(companyId: string, values: Record<string, string>): void;
 };
-
-/** The keys as the Electron app keeps them: one file for each client, sealed by the system keychain. */
-export const cipherVault = (paths: DataPaths, cipher: SecretCipher): SecretVault => ({
-  isOpen: () => true,
-  prepare: async () => {},
-  read: (companyId) => {
-    const file = paths.secretsFile(companyId);
-    return existsSync(file) ? secretsSchema.parse(JSON.parse(cipher.decrypt(readFileSync(file)))) : {};
-  },
-  write: (companyId, values) => writePrivateFile(paths.secretsFile(companyId), cipher.encrypt(JSON.stringify(values))),
-});
 
 type AllDetails = Record<string, KeyDetails>;
 

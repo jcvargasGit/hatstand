@@ -341,8 +341,9 @@ describe('what the agent did, beside the terminal', () => {
     const repos = within(screen.getByRole('region', { name: 'Repositories' }));
     const editor = await repos.findByRole('button', { name: 'Open the copy of api in Cursor' });
     expect(editor.textContent).toBe('');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
     await userEvent.click(await repos.findByRole('button', { name: 'Open api on GitHub' }));
-    expect(invoke).toHaveBeenCalledWith('openLink', 'https://github.com/acme/api');
+    expect(open).toHaveBeenCalledWith('https://github.com/acme/api', '_blank', 'noopener,noreferrer');
   });
 
   it('shows no site icon for a repository without a page', async () => {

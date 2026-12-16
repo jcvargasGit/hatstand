@@ -1,6 +1,6 @@
 import type { StayAwakeMode } from '@hatstand/contract/schemas';
 
-/** Keeps the screen on until it is told to stop. Electron has one, and the server runs a command of the system. */
+/** Keeps the screen on until it is told to stop, with a command of the system. */
 export type SleepBlocker = {
   /** Null when this computer has no way to stay awake. */
   start(type: 'prevent-display-sleep'): number | null;

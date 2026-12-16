@@ -13,10 +13,13 @@ import './styles.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('The root element is missing.');
 
-const newTaskDraftId = draftAt(window.location.pathname) ?? new URLSearchParams(window.location.search).get('new-task');
+const newTaskDraftId = draftAt(window.location.pathname);
 
-// The Electron app of today brings its own bridge. Everywhere else the page connects to the server.
-const connection = window.hatstand ? null : connectToServer();
+const connection = connectToServer();
 const page = newTaskDraftId ? <NewTaskWindow draftId={newTaskDraftId} /> : <App />;
 
-createRoot(root).render(<StrictMode>{connection ? <ConnectionGate connection={connection}>{page}</ConnectionGate> : page}</StrictMode>);
+createRoot(root).render(
+  <StrictMode>
+    <ConnectionGate connection={connection}>{page}</ConnectionGate>
+  </StrictMode>,
+);

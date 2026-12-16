@@ -34,6 +34,3 @@ export function windowOptions({ kind, title, preload, headless, dark }: WindowSe
     },
   };
 }
-
-/** The query that tells the page which window it is in. */
-export const newTaskWindowQuery = (draftId: string): Record<string, string> => ({ 'new-task': draftId });

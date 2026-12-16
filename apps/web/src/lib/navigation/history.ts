@@ -1,10 +1,7 @@
 // The page this tab shows, kept in the history of the browser.
 import { addressOf, pageAt, stateOf, type Page, type PageState } from './page';
 
-// The Electron app of today opens a file, which has no addresses, so there the page is only kept in memory.
-const hasAddresses = () => location.protocol !== 'file:';
-
-const currentPage = () => (hasAddresses() ? pageAt(location, (history.state ?? {}) as PageState) : ({ kind: 'today', companyId: null } as const));
+const currentPage = () => pageAt(location, (history.state ?? {}) as PageState);
 
 type Navigation = { page: Page | null };
 
@@ -35,12 +32,12 @@ export const navigation = {
     };
   },
   go: (page: Page) => {
-    if (hasAddresses()) history[samePlace(page) ? 'replaceState' : 'pushState'](stateOf(page), '', addressOf(page));
+    history[samePlace(page) ? 'replaceState' : 'pushState'](stateOf(page), '', addressOf(page));
     show(page);
   },
   /** For a page that has nothing to come back to, such as a form that was saved. */
   replace: (page: Page) => {
-    if (hasAddresses()) history.replaceState(stateOf(page), '', addressOf(page));
+    history.replaceState(stateOf(page), '', addressOf(page));
     show(page);
   },
 };

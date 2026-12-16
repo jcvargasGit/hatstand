@@ -1,12 +1,11 @@
 // What this device can do. The screens ask here, and never which program shows them.
 import { useSyncExternalStore } from 'react';
 import type { ComputerFeatures } from '@hatstand/contract/api';
-import { api } from '../api';
 import { serverConnection } from '../connection/connect';
 import { isMac, shortcutLabel } from '../shortcuts';
+import { shell } from './shell';
 
-/** `system-dialogs` is only for the Electron app of today, and goes away with it. */
-export type Capability = 'open-on-server' | 'reserved-shortcuts' | 'server-is-here' | 'system-dialogs';
+export type Capability = 'open-on-server' | 'reserved-shortcuts' | 'server-is-here';
 
 let features: ComputerFeatures | null = null;
 const listeners = new Set<() => void>();
@@ -17,12 +16,9 @@ export function learnFeatures(read: ComputerFeatures): void {
 }
 
 export function can(capability: Capability): boolean {
-  const connection = serverConnection();
-  // With no connection of its own, the page is inside the Electron app of today, which can do everything.
-  if (!connection) return true;
-  if (capability === 'server-is-here') return connection.server()?.local ?? false;
+  if (capability === 'server-is-here') return serverConnection()?.server()?.local ?? false;
   if (capability === 'open-on-server') return can('server-is-here') && (features?.desktopSession.ok ?? true);
-  return false;
+  return shell() !== undefined;
 }
 
 const subscribe = (listener: () => void) => {
@@ -32,9 +28,8 @@ const subscribe = (listener: () => void) => {
 
 export const useCan = (capability: Capability): boolean => useSyncExternalStore(subscribe, () => can(capability));
 
-export async function openLink(url: string): Promise<void> {
-  if (can('system-dialogs')) await api.openLink(url);
-  else window.open(url, '_blank', 'noopener,noreferrer');
+export function openLink(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 export const copyText = (text: string): Promise<void> => navigator.clipboard.writeText(text);
@@ -64,10 +59,14 @@ const rememberDraft = (draftId: string) => sessionStorage.setItem(OPENED, JSON.s
 /** Every tab hears that a task was created, and only the one that opened its form shows it. */
 export const openedHere = (draftId: string | undefined): boolean => draftId === undefined || openedDrafts().includes(draftId);
 
-/** A tab for a task being written. It opens at once, because a browser blocks a tab that opens after a wait. */
+/** A tab for a task being written. In a browser it opens at once, because a tab that opens after a wait is blocked. */
 export async function openDraftTab(saveDraft: () => Promise<string>, addressOfDraft: (draftId: string) => string): Promise<void> {
-  if (can('system-dialogs')) {
-    rememberDraft(await saveDraft());
+  const addressFor = (draftId: string) => new URL(addressOfDraft(draftId), location.origin).href;
+  // The window of the desktop blocks nothing, and opens only the address of a draft.
+  if (shell()) {
+    const draftId = await saveDraft();
+    rememberDraft(draftId);
+    window.open(addressFor(draftId), '_blank');
     return;
   }
   const tab = window.open('about:blank', '_blank');
@@ -75,7 +74,7 @@ export async function openDraftTab(saveDraft: () => Promise<string>, addressOfDr
   try {
     const draftId = await saveDraft();
     rememberDraft(draftId);
-    tab.location.href = new URL(addressOfDraft(draftId), location.origin).href;
+    tab.location.href = addressFor(draftId);
   } catch (error) {
     tab.close();
     throw error;

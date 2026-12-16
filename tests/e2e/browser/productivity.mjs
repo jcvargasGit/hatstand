@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hiddenWindowEnv } from './hidden-window.mjs';
-import { shortcut, testKeychainEnv } from './platform.mjs';
+import { startApp } from './app.mjs';
+import { shortcut } from './platform.mjs';
 
-const appRoot = new URL('../..', import.meta.url).pathname;
 const shots = process.env.HATSTAND_SHOTS;
-const { _electron: electron } = createRequire(`${appRoot}package.json`)('playwright-core');
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'hatstand-prod-')));
 const home = join(root, 'home');
 const repo = join(root, 'code', 'demo');
@@ -38,11 +35,8 @@ const editorBin = join(home, 'fake-bin');
 mkdirSync(editorBin, { recursive: true });
 const editorLog = join(editorBin, 'editor.log');
 writeFileSync(join(editorBin, 'code'), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${editorLog}"\n`, { mode: 0o755 });
-const launch = () => electron.launch({ args: [join(appRoot, 'apps/desktop'), '--use-mock-keychain'], cwd: appRoot, env: { ...process.env, ...hiddenWindowEnv, ...testKeychainEnv, HATSTAND_HOME: home, HATSTAND_PATH: `${editorBin}:${process.env.PATH}`, HATSTAND_SKIP_QUIT_PROMPT: '1' } });
-let app = await launch();
-let page = await app.firstWindow();
-await page.setViewportSize({ width: 1280, height: 900 });
-let invoke = (method, ...args) => page.evaluate(([name, input]) => window.hatstand.invoke(name, ...input), [method, args]);
+const app = await startApp({ home, path: `${editorBin}:/usr/bin:/bin`, viewport: { width: 1280, height: 900 } });
+const { page, invoke } = app;
 const clientOrder = async () => (await page.locator('.tree-client .nav-name').allInnerTexts()).filter((name) => /Labs|Retail|Logistics/.test(name));
 
 try {
@@ -145,14 +139,10 @@ try {
   await page.getByText('Keeping it awake now.').waitFor({ state: 'detached' });
   assert.equal((await invoke('getStayAwake')).active, false);
 
-  await app.close();
-  app = await launch();
-  page = await app.firstWindow();
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await app.restart();
   await page.locator('.tree-client').first().waitFor();
   const after = await clientOrder();
   ok(`order survives a restart: ${after}`, after.join() === nudged.join());
-  invoke = (method, ...args) => page.evaluate(([name, input]) => window.hatstand.invoke(name, ...input), [method, args]);
   ok('stay awake choice survives a restart', (await invoke('getStayAwake')).mode === 'sessions');
   console.log('productivity test passed');
 } finally {

@@ -23,7 +23,6 @@
     "start": "node scripts/dev.mjs preview",
     "install:app": "node scripts/install-app.mjs",
     "dev:sync": "node scripts/dev-sync.mjs",
-    "dev:sandbox": "node scripts/dev-sandbox.mjs",
     "release": "node scripts/release.mjs",
     "server:start": "node scripts/server.mjs start",
     "server:sandbox": "node scripts/server.mjs sandbox",
@@ -37,7 +36,7 @@
     "web": "node scripts/web.mjs",
     "test": "vitest run",
     "test:browser": "node tests/e2e/browser/run.mjs",
-    "test:e2e": "pnpm --filter @hatstand/desktop build && node tests/e2e/run.mjs",
+    "test:e2e": "pnpm --filter @hatstand/web --filter @hatstand/desktop build && node tests/e2e/run.mjs",
     "lint": "oxlint",
     "type-check": "pnpm -r type-check && tsc --noEmit -p tsconfig.json"
   },

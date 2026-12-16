@@ -15,30 +15,38 @@ Hatstand runs from source, so you build it on your own computer. There are no si
 git clone https://github.com/jcvargasGit/hatstand.git
 cd hatstand
 pnpm install
-pnpm dev
+pnpm server:start
 ```
 
-`pnpm dev` keeps its data in `~/.hatstand-dev`, so it is safe for trying things out. Then follow the guided setup to add your first client.
+The server prints a link. Open it in a browser on the same computer, and choose **Pair this device**. The link works once, for 5 minutes, and `pnpm server:pair` gives a new one. Then follow the guided setup to add your first client.
+
+The server keeps its data in `~/.hatstand-server-dev`, so it is safe for trying things out. Use `HATSTAND_HOME` for another folder. It starts in safe mode, which does not change your repositories or your git settings: the methods that do answer why they are off. Start it with `HATSTAND_SAFE_MODE=off` when you want them.
+
+Closing the browser stops nothing: the agents run in the server. Stopping the server with Ctrl+C stops them, and each session can be resumed from its task.
+
+### In a window of its own
+
+`pnpm dev` opens the same app in a window, with the shortcuts that a browser keeps for itself and notifications that need no permission. It needs the server running, and pairs like a browser. For a server on another computer, set `HATSTAND_SERVER_URL` to its `https://` address.
+
+### From another computer
+
+The server listens only to its own computer. To use it from another one, put it behind HTTPS, such as with Tailscale, and follow [the steps for other devices](../apps/server/TESTING.md#phase-7-other-devices). Never open it to the public internet: whoever enters can run commands on that computer.
+
+### Your data from the Electron app of before
+
+If you used Hatstand when it was only an Electron app, your data is in `~/.hatstand`. The server can use it there, after a checked copy, and the keys need one more step. Follow [Your real data](../apps/server/TESTING.md#phase-8-your-real-data).
 
 ## macOS
 
-To use Hatstand day to day, install it as an app. This builds the folder you are in and installs it in Applications, with your data in `~/.hatstand`:
+To have the window in Applications:
 
 ```bash
 pnpm install:app
 ```
 
-The app is not signed with a developer certificate, so macOS may ask you to confirm it the first time, and to allow the keychain after each install. macOS asks once for access to the keychain when you save your first key.
+It is only the window, so start the server too. The app is not signed with a developer certificate, so macOS may ask you to confirm it the first time. If the app is open, the new version waits until you close it and run `pnpm install:app --apply`. `pnpm release` does the same from what is in `main`, from any worktree of the repository.
 
-If the app is open, the new version waits until you close it, because replacing it would stop your sessions. When your sessions can stop, close Hatstand and run `pnpm install:app --apply`.
-
-### Change Hatstand while you use it
-
-To work on Hatstand from inside Hatstand, keep two copies. `pnpm release` builds what is in `main` and installs it. You can run it from any worktree of the repository, or press **Update installed app** at the bottom of the sidebar in `pnpm dev`. `pnpm dev` is the other copy: it uses `~/.hatstand-dev`, and restarting it does not touch the sessions of the installed app.
-
-`pnpm release` needs a clean checkout of `main` that is not running Hatstand, so run `pnpm dev` from another worktree.
-
-To try your changes with your real clients and tasks, close `pnpm dev` and run `pnpm dev:sync`. It replaces the development data with a copy and only reads the real folder. The copy leaves out sessions and worktrees, and it cannot change repository hooks or your git settings. It still points to your real repositories, so an agent started there works on your real code.
+The server asks for access to the keychain when you save your first key. You can choose a passphrase or a key file instead in **Settings**.
 
 ## Linux
 
@@ -46,28 +54,21 @@ Support for Linux is experimental. See [Tested on Linux](#tested-on-linux) for w
 
 ### Install the packages it needs
 
-`node-pty`, which runs the terminals, compiles when you install. Hatstand also needs a secret store to save keys. On Ubuntu and Debian:
+`node-pty`, which runs the terminals, compiles when you install. To keep the keys in the secret store of the computer, the server uses `secret-tool`. On Ubuntu and Debian:
 
 ```bash
-sudo apt install git python3 make g++ gnome-keyring libsecret-1-0
+sudo apt install git python3 make g++ gnome-keyring libsecret-tools
 ```
 
-KDE users can use KWallet instead of GNOME Keyring.
+With no secret store, such as on a computer with no screen, choose a passphrase or a key file for the keys.
 
 ### Run it
 
-There is no app package for Linux yet, so run it from your clone. Set `HATSTAND_HOME` to keep your data in the usual folder:
-
-```bash
-pnpm build
-HATSTAND_HOME=~/.hatstand pnpm start
-```
-
-To update, run `git pull`, `pnpm install` and `pnpm build`.
+Run the server as above, and use it in a browser. `pnpm server:check` says what this computer has, such as a secret store, and what to install for the rest.
 
 ### Common problems
 
-**The sandbox stops Electron from starting.** Ubuntu 24.04 and later restrict what Electron's sandbox needs, and the error mentions `chrome-sandbox` or the SUID sandbox. Give Electron permission with an AppArmor profile, running these lines inside your clone:
+**The sandbox stops the window from starting.** Only `pnpm dev` needs Electron, and a browser does not. Ubuntu 24.04 and later restrict what Electron's sandbox needs, and the error mentions `chrome-sandbox` or the SUID sandbox. Give Electron permission with an AppArmor profile, running these lines inside your clone:
 
 ```bash
 ELECTRON=$(node -p "require('electron')" | tail -1)
@@ -83,48 +84,32 @@ sudo apparmor_parser -r /etc/apparmor.d/hatstand-electron
 
 Avoid `--no-sandbox`, because Hatstand displays content from outside your computer, such as pull request comments.
 
-**"The system keychain is not available".** Hatstand found no secret store, so it refuses to save keys rather than protect them with a fixed password. Install GNOME Keyring or KWallet and make sure it is unlocked. If your desktop is not detected, as can happen with a tiling window manager, tell Electron which one you use:
-
-```bash
-XDG_CURRENT_DESKTOP=GNOME HATSTAND_HOME=~/.hatstand pnpm start
-```
-
 **`pnpm install` fails while building `node-pty`.** Install `python3`, `make` and `g++`, then run it again.
 
 ### Tested on Linux
 
-Tested in a container with Ubuntu 24.04 on arm64: installing, the linter, type checks, unit tests, the build, and the end-to-end tests on a virtual screen. The agent in those tests is a fake one, and the container ran without the Electron sandbox.
+The Electron app of before was tested in a container with Ubuntu 24.04 on arm64. The server and the browser are new, and CI is what runs them on Linux.
 
-Not tested yet: a real Linux desktop, x86-64, other distributions, GNOME Keyring or KWallet outside the tests, and the AppArmor steps above. If you try any of these, please [tell us how it went](https://github.com/jcvargasGit/hatstand/issues/new/choose).
+Not tested yet: a real Linux desktop, other distributions, GNOME Keyring or KWallet outside the tests, and the AppArmor steps above. If you try any of these, please [tell us how it went](https://github.com/jcvargasGit/hatstand/issues/new/choose).
 
 ## Without internet
 
-Without internet, or on a machine that cannot download Electron or build `node-pty`, `pnpm install` warns and finishes. `pnpm test`, `pnpm type-check` and `pnpm build` still work there. The app itself needs Electron to open. Download the Electron zip of the version in `apps/desktop/node_modules/electron/package.json` for that machine, check it against `apps/desktop/node_modules/electron/checksums.json`, unzip it outside the repository, and set `ELECTRON_OVERRIDE_DIST_PATH` to that folder for `pnpm dev` and `pnpm test:e2e`. On Linux as root, `pnpm dev` adds `--no-sandbox`, which Electron requires there.
+Without internet, or on a machine that cannot download Electron, `pnpm install` warns and finishes. Everything works there except the window. To open the window, download the Electron zip of the version in `apps/desktop/node_modules/electron/package.json` for that machine, check it against `apps/desktop/node_modules/electron/checksums.json`, unzip it outside the repository, and set `ELECTRON_OVERRIDE_DIST_PATH` to that folder. On Linux as root, `pnpm dev` adds `--no-sandbox`, which Electron requires there.
+
+To install only the server, with no Electron at all: `pnpm install --filter @hatstand/server...`.
 
 ### Try it without an agent
 
-On a machine with no agent signed in, such as a test sandbox, run:
-
 ```bash
-pnpm dev:sandbox
+pnpm server:sandbox
 ```
 
-- **It opens Hatstand with made-up data:** a client called Acme, with a repository and one task. The data lives in a temporary folder, not in `~/.hatstand`.
-- **It uses a fake `claude` instead of the real one.** The fake echoes what you type, and records each launch in `log/launches.jsonl`: the arguments, the folder, and the names of the environment variables.
-- **It finds Electron by itself** in `/workspace` or next to the repository, if you unzipped it there. When Electron's sandbox helper is not set up, as happens with an unzipped Electron, it turns the sandbox off.
-- **Keys:** on Linux, it stores keys with a key that is not secret. That is safe here only because the data is made up.
+It starts Hatstand with a made-up client, and with an agent, GitHub, GitLab and Jira that are not real. It needs no account and no internet. See [the sandbox](../apps/server/SANDBOX.md).
 
-Run it again to keep the same data, add `--fresh` to start over, or add `--check` to see what it would use without opening the app.
+## Tests of the whole app
 
-## End-to-end tests
-
-`pnpm test:e2e` builds the app and drives it with the window hidden, throwaway data and a fake agent. To run only some suites, build first and name them:
-
-```bash
-pnpm build && node tests/e2e/run.mjs smoke clients
-```
-
-The end-to-end tests also run on Linux. Without a screen, such as in a container, each suite runs on a virtual screen with `xvfb-run`, so install `xvfb`. They need Electron itself; if it could not be downloaded during install, the runner says where to put it. On Linux the tests set `HATSTAND_TEST_KEYCHAIN=1`, because Playwright starts Electron without a keychain there, so their secrets use a key that is not secret. Do not set it yourself.
+- `pnpm test:browser` drives the app in the Chrome or Chromium of the computer, with no window, throwaway data and a fake agent. To run only some suites, name them: `pnpm test:browser smoke clients`. `HATSTAND_TEST_BROWSER` says where the browser is, if it is not found.
+- `pnpm test:e2e` tests the window of Electron, which stays hidden. On Linux without a screen it runs on a virtual one, so install `xvfb`. If Electron could not be downloaded, it says where to put it.
 
 ## Where to go next
 

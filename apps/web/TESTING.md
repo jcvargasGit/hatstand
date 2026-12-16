@@ -38,3 +38,13 @@ To change the screens and see it at once, use `pnpm web` instead.
 2. Open the same terminal on both. It takes the size of the one that types.
 3. Write the note of a task on both at once. The second one asks which one to keep.
 4. Remove the second computer in **Settings**. It loses its access at once.
+
+## Phase W4: the window
+
+`pnpm test:e2e` does this with the window hidden. By hand, with `pnpm server:start` in one terminal:
+
+1. Run `pnpm dev`. The window asks for a code: `pnpm server:pair` gives one.
+2. Have the same task open in the window and in a browser. What you change in one shows in the other.
+3. Follow a web link. It opens in your browser, and the window stays where it was.
+4. Let an agent wait for you with the window behind another one. The notice opens its task, and the icon shows how many wait.
+5. Stop the server and reload the window. It says that there is no server, with the command to start it and **Try again**.

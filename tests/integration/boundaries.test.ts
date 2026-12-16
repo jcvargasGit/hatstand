@@ -58,9 +58,9 @@ describe('the check itself', () => {
     expect(problems('packages/contract', "import { join } from 'node:path';")).toEqual(['packages/contract/src/deep/file.ts: node:path is Node']);
   });
 
-  it('lets the desktop app use the container of the server and nothing else of it', () => {
-    expect(problems('apps/desktop', "import { createHatstand } from '@hatstand/server/container';")).toEqual([]);
-    expect(problems('apps/desktop', "import { Store } from '@hatstand/server/core/store';")).toHaveLength(1);
+  it('finds the server and the web app in the desktop app', () => {
+    expect(problems('apps/desktop', "import { createHatstand } from '@hatstand/server/container';")).toHaveLength(1);
+    expect(problems('apps/desktop', '', { '@hatstand/web': 'workspace:*' })).toEqual(['apps/desktop/package.json: @hatstand/web is not allowed here']);
   });
 
   it('finds a wrong dependency in package.json', () => {

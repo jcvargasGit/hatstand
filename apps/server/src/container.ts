@@ -1,4 +1,4 @@
-// Builds and connects the parts of Hatstand. Electron and the server both use it, so a method behaves the same in both.
+// Builds and connects the parts of Hatstand.
 // What depends on where Hatstand runs arrives as ports, and nothing here knows which one it is.
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,7 +12,7 @@ import type { DraftKeeper } from './core/draft-files';
 import { Lanes } from './core/lanes';
 import { assertOutsideGit, dataPaths } from './core/paths';
 import { ReviewMonitor } from './core/review-monitor';
-import { cipherVault, SecretStore, type SecretCipher, type SecretVault } from './core/secrets';
+import { SecretStore, type SecretVault } from './core/secrets';
 import { SessionManager } from './core/sessions';
 import { probeShellTools, type ShellTools } from './core/shell';
 import { shouldStayAwake, StayAwake, type SleepBlocker } from './core/stay-awake';
@@ -24,19 +24,11 @@ import { createComputerService } from './services/computer';
 import { readFeatures } from './platform/features';
 import { createDeviceService, NO_DEVICES, type DevicePort } from './services/devices';
 import { createRepoProtection } from './services/guard';
-import { createKeyProtectionService, KEYCHAIN_OF_THE_APP, type KeyProtectionPort } from './services/key-protection';
-import type { NewTaskWindows } from './services/new-task-drafts';
+import { createKeyProtectionService, type KeyProtectionPort } from './services/key-protection';
 import type { InstalledApp } from './services/release';
 import { prepareWorkspace } from './services/startup';
 import { listPlaybooks } from './core/playbooks';
 import type { Exists } from './transport/missing';
-
-export { takeFolder } from './core/folder-lock';
-export { resolveHome } from './core/paths';
-export { canEncryptSafely, type SecretCipher } from './core/secrets';
-export type { Emit } from './services';
-export type { DesktopPort } from './services/desktop-actions';
-export type { NewTaskWindows } from './services/new-task-drafts';
 
 const QUESTIONS_AT_ONCE = 2;
 
@@ -44,8 +36,8 @@ export type Notice = { title: string; body: string; taskId?: string };
 
 export type HatstandPorts = {
   home: string;
-  /** How the keys are kept: sealed by the keychain through Electron, or by the server. */
-  keys: { cipher: SecretCipher } | { vault: SecretVault; protection: KeyProtectionPort; onOpen(listener: () => void): void };
+  /** Where the keys are kept, sealed, and how they are opened. */
+  keys: { vault: SecretVault; protection: KeyProtectionPort; onOpen(listener: () => void): void };
   emit: Emit;
   notify(notice: Notice): void;
   trash: ServiceContext['trash'];
@@ -53,7 +45,6 @@ export type HatstandPorts = {
   /** The path and the Node of the shell of the person. Without it, Hatstand asks the shell. */
   tools?: ShellTools;
   sleepBlocker: SleepBlocker;
-  windows: NewTaskWindows;
   /** Where the tasks being written in a tab of their own are kept. Without it, in memory. */
   drafts?: DraftKeeper;
   desktop: DesktopPort;
@@ -84,17 +75,15 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   assertOutsideGit(ports.home);
   const paths = dataPaths(ports.home);
   const store = new Store(paths);
-  const secrets = new SecretStore(paths, 'cipher' in ports.keys ? cipherVault(paths, ports.keys.cipher) : ports.keys.vault);
+  const secrets = new SecretStore(paths, ports.keys.vault);
   const tools = ports.tools ?? (await probeShellTools());
   const ctx: ServiceContext = { store, paths, secrets, tools, emit, userHome: ports.userHome ?? homedir(), fetch: ports.fetch, trash: ports.trash, safeMode: ports.safeMode ?? false, lanes: new Lanes(), callers: ports.callers ?? ONE_PERSON };
   const protection = createRepoProtection(ctx);
   prepareWorkspace(ctx, { protection });
-  if ('vault' in ports.keys) {
-    ports.keys.onOpen(() => {
-      protection.refreshAllFingerprints();
-      emit('state-changed', null);
-    });
-  }
+  ports.keys.onOpen(() => {
+    protection.refreshAllFingerprints();
+    emit('state-changed', null);
+  });
 
   const stayAwake = new StayAwake(ports.sleepBlocker);
   const applyStayAwake = () => stayAwake.apply(shouldStayAwake(store.readPreferences().stayAwake, sessions.liveCount()));
@@ -134,11 +123,11 @@ export async function createHatstand(ports: HatstandPorts): Promise<Hatstand> {
   const clientOfTask = (taskId: string): string | undefined =>
     existsSync(paths.companiesDir) ? readdirSync(paths.companiesDir).find((companyId) => existsSync(paths.taskFile(companyId, taskId))) : undefined;
 
-  const { windows, installedApp } = ports;
-  const services = createServices(ctx, { protection, sessions, signIn, checkAgent, reviews, suggester, backlogChat, stayAwake, applyStayAwake, windows, installedApp, drafts: ports.drafts });
+  const { installedApp } = ports;
+  const services = createServices(ctx, { protection, sessions, signIn, checkAgent, reviews, suggester, backlogChat, stayAwake, applyStayAwake, installedApp, drafts: ports.drafts });
 
   return {
-    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES), createKeyProtectionService('vault' in ports.keys ? ports.keys.protection : KEYCHAIN_OF_THE_APP), createComputerService(() => readFeatures({ tools, safeMode: ctx.safeMode }))),
+    api: combineHandlers(services, createDesktopActions(ctx, ports.desktop), createDeviceService(ports.devices ?? NO_DEVICES), createKeyProtectionService(ports.keys.protection), createComputerService(() => readFeatures({ tools, safeMode: ctx.safeMode }))),
     exists: {
       client: (companyId) => existsSync(paths.companyFile(companyId)),
       task: (taskId) => clientOfTask(taskId) !== undefined,

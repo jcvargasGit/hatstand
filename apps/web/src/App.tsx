@@ -19,7 +19,7 @@ import { usePage } from './hooks/usePage';
 import { useSnapshot } from './hooks/useSnapshot';
 import { api } from './lib/api';
 import { draftAddress, type Page } from './lib/navigation/page';
-import { onNotificationClick } from './lib/platform/notifications';
+import { onNotificationClick, showWaitingCount } from './lib/platform/notifications';
 import { can, newTaskShortcut, openDraftTab, openedHere } from './lib/platform/platform';
 import { shortcutLabel } from './lib/shortcuts';
 import { draftFromIdea, startDraft } from './lib/new-task-draft';
@@ -129,6 +129,9 @@ export function App() {
   );
 
   useEffect(() => onNotificationClick((id) => openTask(id, null)), []);
+
+  const waiting = snapshot?.sessions.filter((session) => session.state === 'needs-input').length ?? 0;
+  useEffect(() => showWaitingCount(waiting), [waiting]);
 
   // A tab and its history need a name to tell them apart.
   useEffect(() => {

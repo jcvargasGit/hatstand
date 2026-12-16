@@ -1189,7 +1189,7 @@ describe('archiving and removing a client', () => {
   };
 
   it('archives first, and only an archived client can be removed', async () => {
-    invoke.mockImplementation(async (method: string) => (method === 'listKeys' ? [] : undefined));
+    invoke.mockImplementation(async (method: string) => (method === 'listKeys' || method === 'listDevices' ? [] : undefined));
     settings([company]);
     expect(screen.queryByRole('region', { name: 'Archived clients' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Archive Acme' }));
@@ -1197,7 +1197,8 @@ describe('archiving and removing a client', () => {
   });
 
   it('restores an archived client, and reports what a removal did', async () => {
-    invoke.mockImplementation(async (method: string) => (method === 'removeClient' ? { keptFilesIn: '/home/removed/acme-1', protectionRemoved: [], protectionKept: [] } : undefined));
+    const answers: Record<string, unknown> = { listDevices: [], removeClient: { keptFilesIn: '/home/removed/acme-1', protectionRemoved: [], protectionKept: [] } };
+    invoke.mockImplementation(async (method: string) => answers[method]);
     settings([{ ...company, archivedAt: '2026-01-01' }]);
     await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
     expect(invoke).toHaveBeenCalledWith('restoreClient', 'acme');

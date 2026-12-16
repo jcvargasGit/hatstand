@@ -82,7 +82,7 @@ tests/
 ### Packages
 
 - Names: `@hatstand/contract`, `@hatstand/server`, `@hatstand/web`, `@hatstand/desktop`. They depend on each other with `workspace:*` and share TypeScript source, with no build step between them.
-- `@hatstand/contract` exports `./*` as `./src/*.ts`. `@hatstand/server` exports only `./container`, and only until phase W4.
+- `@hatstand/contract` exports `./*` as `./src/*.ts`. `@hatstand/server` exports nothing.
 - `pnpm-workspace.yaml` lists `apps/*` and `packages/*`.
 - `tsconfig.base.json` holds the common rules. Each package has its own: contract with no Node and no DOM types, server with Node, web with DOM, desktop with both.
 
@@ -93,7 +93,7 @@ tests/
 | `packages/contract` | | No | No | **No** |
 | `apps/server` | Yes | | No | **No** |
 | `apps/web` | Yes | **No** | | **No** |
-| `apps/desktop` | Yes | Only `./container`, until W4. Then no | No | Yes |
+| `apps/desktop` | Yes | **No** | **No** | Yes |
 | `tests/` | Yes | Yes | Yes | Only in `tests/e2e` |
 
 Nothing imports from `tests/`, except other tests. `tests/integration/boundaries.test.ts` reads the imports of every source file with TypeScript (`import`, `import type`, `import()`, `require`, and relative paths that leave the package) and the dependencies in each `package.json`.
@@ -132,13 +132,13 @@ Phase 1 changes each of these:
 
 What depends on where Hatstand runs arrives as **ports**:
 
-| Port | In Electron, until W4 | In the server |
+| Port | In the Electron app of before | In the server |
 | --- | --- | --- |
 | `cipher` | `safeStorage` | [Protecting the keys](#protecting-the-keys) |
 | `trash` | `shell.trashItem` | The `trash` library |
 | `openPath`, `openLink` | `shell` | `open` on macOS, `xdg-open` on Linux |
 | `pick` | A dialog | Answers `NEEDS_INTERFACE` |
-| `newTaskWindows` | A window | Nothing. The page opens a tab |
+| `newTaskWindows` | A window | Removed in W4. The page opens a tab |
 | `notify` | `Notification` | The `notification` event |
 | `stayAwake` | `powerSaveBlocker` | `caffeinate`, `systemd-inhibit` |
 | `emit` | Every window | [Who receives each event](#who-receives-each-event) |
@@ -146,7 +146,7 @@ What depends on where Hatstand runs arrives as **ports**:
 | `safeMode` | On in a development copy | `HATSTAND_SAFE_MODE` |
 | `installedApp` | The packaged app | None, so there is nothing to update |
 
-The current app and the server use the same container, so a method behaves the same in both. `ReviewMonitor` receives `fetch` from here: today it uses the global one, and the sandbox would reach the internet.
+Until W4, the Electron app and the server used the same container, so a method behaved the same in both. `ReviewMonitor` receives `fetch` from here: today it uses the global one, and the sandbox would reach the internet.
 
 ## Transport
 
@@ -287,7 +287,7 @@ Rules:
 - Unknown arguments are refused. Unknown fields inside a bigger object are ignored, as today.
 - In `updateTask`, `null` clears `archivedAt`, `boardLane` or `type`, the three fields that the screens clear with `undefined` today. A missing field is left alone. `null` is never written to disk.
 - The checks inside the services stay. They know what a schema cannot, such as “this file belongs to this client”.
-- New methods are part of `HatstandApi` and the container answers them. In the Electron app of today, the ones about devices answer `NEEDS_INTERFACE`.
+- New methods are part of `HatstandApi` and the container answers them.
 
 ## Security
 
@@ -394,7 +394,7 @@ The server looks at the computer when it starts. What is missing turns off only 
 ### Starting and stopping
 
 - A wrong setting stops the start, with the reason.
-- `run/server.lock` is created when the server starts, with its process and start time. A second server on the same folder refuses to start. A lock whose process is gone is replaced. Until W4 the Electron app takes the same lock.
+- `run/server.lock` is created when the server starts, with its process and start time. A second server on the same folder refuses to start. A lock whose process is gone is replaced.
 - On `SIGINT` or `SIGTERM`: stop listening, close the connections, stop the reviews, the sign-ins and the one-question runs, close the sessions, let the computer sleep, release the lock. It takes 10 seconds at most, and a second signal ends it at once.
 - A mistake outside a call is written in the log, and the server goes on, because one mistake must not stop the agents that work.
 
@@ -467,8 +467,6 @@ The code of Hatstand does not know: it receives another `fetch` and another path
 
 It proves that our code is right for the answers we expect, and not that GitHub answers like that. So one real test stays in the checks for the person.
 
-`pnpm dev:sandbox`, the sandbox of the Electron app, stays until W4.
-
 ## Commands and settings
 
 | Command | What it does |
@@ -480,7 +478,7 @@ It proves that our code is right for the answers we expect, and not that GitHub 
 | `pnpm server:sandbox` | Starts the sandbox |
 | `pnpm server:backup` | Makes a checked copy of a data folder |
 | `pnpm web` | Develops the web app |
-| `pnpm dev` | Opens Electron |
+| `pnpm dev` | Opens the window, for a server that is running |
 | `pnpm test`, `pnpm lint`, `pnpm type-check`, `pnpm test:browser` | Check everything |
 
 `pnpm server` alone does not work: pnpm has a command with that name. Only the server is installed with `pnpm install --filter @hatstand/server...`.

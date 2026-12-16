@@ -9,7 +9,8 @@ import { editorTarget } from '../../apps/server/src/core/editor-target';
 import { startGuide } from '../../apps/server/src/core/playbooks';
 import { Store } from '../../apps/server/src/core/store';
 import { taskKnowledgeFolder } from '../../apps/server/src/core/task-folders';
-import { newTaskWindowQuery, windowOptions } from '../../apps/desktop/src/main/windows';
+import { isOfServer, newWindowTarget, serverOrigin } from '../../apps/desktop/src/main/addresses';
+import { windowOptions } from '../../apps/desktop/src/main/windows';
 import { newTaskDraftSchema } from '@hatstand/contract/new-task-draft';
 import { companySchema, preferencesSchema, taskSchema } from '@hatstand/contract/schemas';
 import { taskTypeOf } from '@hatstand/contract/task-types';
@@ -88,8 +89,24 @@ describe('the windows of Hatstand', () => {
     expect(options(false).webPreferences).toMatchObject({ contextIsolation: true, nodeIntegration: false, sandbox: true, preload: '/preload.js' });
   });
 
-  it('tells the page which draft to show', () => {
-    expect(newTaskWindowQuery('d1')).toEqual({ 'new-task': 'd1' });
+  it('opens the server of this computer, or another one only with HTTPS', () => {
+    expect(serverOrigin({})).toBe('http://127.0.0.1:4317');
+    expect(serverOrigin({ HATSTAND_SERVER_URL: 'https://desk.example.com/today' })).toBe('https://desk.example.com');
+    expect(() => serverOrigin({ HATSTAND_SERVER_URL: 'http://desk.example.com' })).toThrow('HATSTAND_SERVER_URL');
+    expect(() => serverOrigin({ HATSTAND_SERVER_URL: 'file:///etc/hosts' })).toThrow('HATSTAND_SERVER_URL');
+  });
+
+  it('opens a new window only for the form of a task, and the browser for a web link', () => {
+    const origin = 'http://127.0.0.1:4317';
+    const targets = (...addresses: string[]) => addresses.map((address) => newWindowTarget(address, origin));
+    expect(targets(`${origin}/new/7f3a-1`)).toEqual(['draft']);
+    expect(targets('https://example.com/new/7f3a-1', 'http://127.0.0.1:9/new/1')).toEqual(['browser', 'browser']);
+    expect(targets(`${origin}/settings`, `${origin}/new/`, 'about:blank', 'file:///etc/hosts', 'javascript:alert(1)', 'vscode://open')).toEqual(Array(6).fill('refused'));
+  });
+
+  it('takes an address that only looks like the server for another one', () => {
+    const origin = 'http://127.0.0.1:4317';
+    expect(['http://127.0.0.1:4317/c/acme', 'http://127.0.0.1:4317.example.com/', 'http://127.0.0.1:43170/', 'http://127.0.0.1:4317@example.com/', 'https://127.0.0.1:4317/'].map((address) => isOfServer(address, origin))).toEqual([true, false, false, false, false]);
   });
 });
 

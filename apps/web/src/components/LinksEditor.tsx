@@ -1,7 +1,6 @@
 import { ExternalLink, Plus, X } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { clientLinkSchema, type ClientLink } from '@hatstand/contract/schemas';
-import { useAction } from '../hooks/useAction';
 import { openLink } from '../lib/platform/platform';
 
 type LinksEditorProps = {
@@ -17,7 +16,6 @@ export function LinksEditor({ links, suggestions, onChange }: LinksEditorProps) 
   const [url, setUrl] = useState('');
   const [invalid, setInvalid] = useState<string | null>(null);
   const urlField = useRef<HTMLInputElement>(null);
-  const { error, run } = useAction();
   const unused = suggestions.filter((suggestion) => !links.some((link) => link.label === suggestion));
 
   const add = (event: FormEvent) => {
@@ -39,7 +37,7 @@ export function LinksEditor({ links, suggestions, onChange }: LinksEditorProps) 
         <ul className="links-list">
           {links.map((link) => (
             <li key={link.id}>
-              <button type="button" className="links-open" title={link.url} onClick={() => void run(() => openLink(link.url))}>
+              <button type="button" className="links-open" title={link.url} onClick={() => openLink(link.url)}>
                 <ExternalLink size={14} />
                 <span>{link.label}</span>
               </button>
@@ -76,7 +74,7 @@ export function LinksEditor({ links, suggestions, onChange }: LinksEditorProps) 
           Add link
         </button>
       </form>
-      {(invalid ?? error) && <p className="error">{invalid ?? error}</p>}
+      {invalid && <p className="error">{invalid}</p>}
     </div>
   );
 }

@@ -1,5 +1,4 @@
-// Runs the end-to-end suites in order and stops at the first one that fails.
-// Name suites to run only those: node tests/e2e/run.mjs smoke clients
+// Runs the suites of the Electron window and stops at the first one that fails. The app itself is tested in tests/e2e/browser.
 // On Linux without a screen, such as a container, each suite runs on a virtual screen (xvfb-run).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -7,7 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const SUITES = ['smoke', 'onboarding', 'workspaces', 'productivity', 'review', 'outside-changes', 'clients'];
+const SUITES = ['desktop/window'];
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(here, '../../apps/desktop/package.json'));
 
@@ -40,4 +39,4 @@ for (const suite of wanted.length > 0 ? wanted : SUITES) {
     process.exit(status || 1);
   }
 }
-console.log('\n✔ All end-to-end suites passed.');
+console.log('\n✔ The window suites passed.');

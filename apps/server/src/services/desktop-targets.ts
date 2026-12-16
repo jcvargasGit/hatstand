@@ -9,7 +9,7 @@ import { activeWorktrees, sessionFolder, workingDirFor } from '../core/task-fold
 import type { ServiceContext } from './context';
 
 /**
- * What the desktop should open for each request of the interface. Choosing it needs no Electron,
+ * What the desktop should open for each request of the interface. Choosing it opens nothing,
  * so it lives here, and desktop-actions.ts only opens what it is given.
  */
 export type DesktopTargets = {

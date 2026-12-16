@@ -17,15 +17,9 @@
     "build": "electron-vite build",
     "type-check": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {
-    "node-pty": "1.1.0"
-  },
   "devDependencies": {
     "@hatstand/contract": "workspace:*",
-    "@hatstand/server": "workspace:*",
-    "@hatstand/web": "workspace:*",
     "@types/node": "^22.20.7",
-    "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.5.0",
     "electron-builder": "26.18.0",
     "electron-vite": "^6.0.0",

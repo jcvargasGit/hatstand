@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light dark;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+body {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  place-items: center;
+  background: light-dark(#f6f7f9, #1c1f26);
+  color: light-dark(#1c1f26, #e8eaf0);
+}
+main {
+  max-width: 460px;
+  padding: 24px;
+}
+h1 {
+  font-size: 20px;
+}
+pre {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: light-dark(#e6e8ed, #2a2e38);
+}
+a {
+  color: light-dark(#2a5bd7, #8fb0ff);
+}

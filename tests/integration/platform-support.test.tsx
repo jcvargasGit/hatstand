@@ -3,27 +3,8 @@ import { fireEvent, renderHook } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canInstallRelease } from '../../apps/server/src/core/release';
-import { canEncryptSafely } from '../../apps/server/src/core/secrets';
 import { useSidebarLayout } from '../../apps/web/src/hooks/useSidebarLayout';
 import { shortcutKey, shortcutLabel, submitShortcutLabel } from '../../apps/web/src/lib/shortcuts';
-
-describe('saving keys', () => {
-  it.each(['basic_text', 'unknown', undefined])('refuses the %s backend on Linux', (linuxBackend) => {
-    expect(canEncryptSafely({ platform: 'linux', encryptionAvailable: true, linuxBackend })).toBe(false);
-  });
-
-  it.each(['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'])('accepts the %s backend on Linux', (linuxBackend) => {
-    expect(canEncryptSafely({ platform: 'linux', encryptionAvailable: true, linuxBackend })).toBe(true);
-  });
-
-  it('accepts macOS when the keychain is available', () => {
-    expect(canEncryptSafely({ platform: 'darwin', encryptionAvailable: true })).toBe(true);
-  });
-
-  it.each(['darwin', 'linux'] as const)('refuses %s when encryption is not available', (platform) => {
-    expect(canEncryptSafely({ platform, encryptionAvailable: false, linuxBackend: 'gnome_libsecret' })).toBe(false);
-  });
-});
 
 describe('updating the installed app', () => {
   it('is offered in the development copy on macOS', () => {

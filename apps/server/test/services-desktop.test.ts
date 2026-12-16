@@ -156,56 +156,45 @@ describe('importing an env file as secrets of a client', () => {
   });
 });
 
-describe('a task being written in a window of its own', () => {
+describe('a task being written in a tab of its own', () => {
   function setup() {
     const { ctx, emitted } = makeServiceContext(home);
-    const closed = new Map<string, () => void>();
-    const windows = { open: vi.fn((draftId: string, onClosed: () => void) => void closed.set(draftId, onClosed)), close: vi.fn() };
-    return { drafts: createNewTaskDraftService(ctx, { windows }), windows, emitted, closeWindow: (draftId: string) => closed.get(draftId)?.() };
+    return { drafts: createNewTaskDraftService(ctx, {}), emitted };
   }
 
-  it('opens a window for the draft, and keeps the draft for it to read', async () => {
-    const { drafts, windows } = setup();
+  it('keeps the draft for the tab to read', async () => {
+    const { drafts } = setup();
     const draftId = await drafts.openNewTaskWindow(draft({ title: 'Export' }));
-    expect(windows.open).toHaveBeenCalledExactlyOnceWith(draftId, expect.any(Function));
     expect(await drafts.readNewTaskDraft(draftId)).toMatchObject({ companyId: 'acme', title: 'Export', priority: 'none', projectIds: [] });
   });
 
-  it('opens no window for a draft that is not valid', async () => {
-    const { drafts, windows } = setup();
-    await expect(drafts.openNewTaskWindow({ title: 'No client' } as unknown as NewTaskDraft)).rejects.toThrow();
-    expect(windows.open).not.toHaveBeenCalled();
+  it('refuses a draft that is not valid', async () => {
+    await expect(setup().drafts.openNewTaskWindow({ title: 'No client' } as unknown as NewTaskDraft)).rejects.toThrow();
   });
 
-  it('saves what the person writes, until the window closes', async () => {
-    const { drafts, closeWindow } = setup();
+  it('saves what the person writes, until the task is created', async () => {
+    const { drafts, emitted } = setup();
     const draftId = await drafts.openNewTaskWindow(draft());
     await drafts.saveNewTaskDraft(draftId, draft({ title: 'Export as CSV' }));
     expect((await drafts.readNewTaskDraft(draftId))?.title).toBe('Export as CSV');
 
-    closeWindow(draftId);
-    expect(await drafts.readNewTaskDraft(draftId)).toBeNull();
-    await drafts.saveNewTaskDraft(draftId, draft({ title: 'Late' }));
-    expect(await drafts.readNewTaskDraft(draftId)).toBeNull();
-  });
-
-  it('tells the interface about the new task, then closes the window', async () => {
-    const { drafts, windows, emitted } = setup();
-    const draftId = await drafts.openNewTaskWindow(draft());
     const task = home.store.createTask({ companyId: 'acme', title: 'Export' });
     await drafts.finishNewTaskWindow(draftId, task.id);
     expect(emitted).toEqual([
       { event: 'state-changed', payload: null },
       { event: 'task-created', payload: { taskId: task.id, companyId: 'acme', draftId } },
     ]);
-    expect(windows.close).toHaveBeenCalledExactlyOnceWith(draftId);
+    expect(await drafts.readNewTaskDraft(draftId)).toBeNull();
+    await drafts.saveNewTaskDraft(draftId, draft({ title: 'Late' }));
+    expect(await drafts.readNewTaskDraft(draftId)).toBeNull();
   });
 
-  it('leaves the window open when the task does not exist', async () => {
-    const { drafts, windows, emitted } = setup();
-    await expect(drafts.finishNewTaskWindow('draft', 'missing')).rejects.toThrow();
+  it('keeps the draft when the task does not exist', async () => {
+    const { drafts, emitted } = setup();
+    const draftId = await drafts.openNewTaskWindow(draft());
+    await expect(drafts.finishNewTaskWindow(draftId, 'missing')).rejects.toThrow();
     expect(emitted).toEqual([]);
-    expect(windows.close).not.toHaveBeenCalled();
+    expect(await drafts.readNewTaskDraft(draftId)).not.toBeNull();
   });
 });
 

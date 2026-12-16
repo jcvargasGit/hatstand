@@ -1,4 +1,4 @@
-// The connection of this page. Inside the Electron app of today there is none, because that app brings its own bridge.
+// The connection of this page with the server.
 import { createConnection, type ServerConnection, type Socket } from './client';
 import { askForTicket } from './device';
 

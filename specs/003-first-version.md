@@ -8,7 +8,7 @@ The text that this file had before was lost. This content is new, written from w
 
 | Phase | State |
 | --- | --- |
-| 1 to 8, W1, W2, W3 | Done. The tools of phase 8 were tested with made-up data only |
+| 1 to 8, W1 to W4 | Done. The tools of phase 8 were tested with made-up data only |
 | The rest | Not started |
 
 A phase changes to “Done” in the same commit that finishes it.
