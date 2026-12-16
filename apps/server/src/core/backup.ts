@@ -1,6 +1,7 @@
 // A checked copy of a data folder, and the record that says it was made.
+import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, cpSync, createReadStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { chmodSync, createReadStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
@@ -49,6 +50,20 @@ export async function differences(from: string, to: string): Promise<string[]> {
   return found;
 }
 
+/** With the command of the system, because Node cannot share the space of both files on a Mac. Where the disk can, the copy takes almost none until one of them changes. */
+async function copy(from: string, to: string): Promise<void> {
+  const [command, share] = process.platform === 'darwin' ? ['/bin/cp', '-c'] : ['cp', '--reflink=auto'];
+  const names = readdirSync(from).filter((name) => name !== NOT_COPIED && isCopied(join(from, name)));
+  mkdirSync(to, { mode: 0o700 });
+  // A socket makes it end with an error, so the comparison that follows decides if the copy is right.
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(command, ['-R', '-P', '-p', share, ...names.map((name) => join(from, name)), to], { stdio: 'ignore' });
+    child.on('error', reject);
+    child.on('exit', () => resolve());
+  });
+  chmodSync(to, lstatSync(from).mode & 0o777);
+}
+
 /** Copies a data folder and compares every file. Nothing is written in the old folder until the copy is right, except the lock. */
 export async function backUp(from: string, to: string, now = new Date()): Promise<BackupRecord> {
   if (!existsSync(join(from, 'companies'))) throw new Error(`${from} is not a data folder of Hatstand.`);
@@ -59,12 +74,7 @@ export async function backUp(from: string, to: string, now = new Date()): Promis
 
   const letGo = takeFolder(from);
   try {
-    cpSync(source, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true, errorOnExist: true, filter: (path) => relative(source, path) !== NOT_COPIED && isCopied(path) });
-    // The copy of a folder starts with the usual permissions, and these are private.
-    for (const path of ['', ...listed(source)]) {
-      const found = lstatSync(join(source, path));
-      if (found.isDirectory()) chmodSync(join(to, path), found.mode & 0o777);
-    }
+    await copy(source, to);
     const wrong = await differences(source, to);
     if (wrong.length > 0) throw new Error(`The copy in ${to} is not equal, so it does not count:\n${wrong.slice(0, 20).join('\n')}`);
     const record: BackupRecord = { id: randomUUID(), at: now.toISOString(), from: source, to: realpathSync.native(to), files: listed(source).length };
