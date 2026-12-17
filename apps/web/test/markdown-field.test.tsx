@@ -127,6 +127,24 @@ describe('a Markdown field', () => {
     expect(sourceToggle().getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('copies code without opening the editor, with the mouse or the keyboard', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={'```\nnpm test\n```'} />);
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+    expect(await navigator.clipboard.readText()).toBe('npm test');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+  });
+
+  it('writes a table from the toolbar, ready to change', async () => {
+    render(<Harness initial="" />);
+    await userEvent.click(screen.getByRole('button', { name: 'About this task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Table' }));
+    const { state } = editorView();
+    expect(state.sliceDoc(state.selection.main.from, state.selection.main.to)).toBe('Column 1');
+    expect(screen.getByLabelText('Saved value').textContent).toContain('| --- | --- |');
+  });
+
   it('opens from the keyboard and shows the placeholder when empty', async () => {
     render(<MarkdownField label="Details" value="" placeholder="What you know so far." onChange={() => {}} />);
     expect(screen.getByText('What you know so far.')).toBeTruthy();

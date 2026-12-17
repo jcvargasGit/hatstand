@@ -59,12 +59,13 @@ export function MarkdownField({ value, label, placeholder = 'Click to write', ro
     }, 0);
   };
 
-  const openUnlessLink = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target instanceof Element && event.target.closest('a')) return;
+  const openUnlessControl = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target instanceof Element && event.target.closest('a, button')) return;
     open();
   };
 
   const openFromKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     open();
@@ -75,7 +76,7 @@ export function MarkdownField({ value, label, placeholder = 'Click to write', ro
   if (!editing) {
     return (
       <div className="markdown-field">
-        <div ref={viewer} className="markdown-field-view" role="button" tabIndex={0} aria-label={label} title="Click to edit" style={{ minHeight }} onClick={openUnlessLink} onKeyDown={openFromKeyboard}>
+        <div ref={viewer} className="markdown-field-view" role="button" tabIndex={0} aria-label={label} title="Click to edit" style={{ minHeight }} onClick={openUnlessControl} onKeyDown={openFromKeyboard}>
           {value.trim() ? <MarkdownView text={value} /> : <span className="markdown-field-placeholder">{placeholder}</span>}
         </div>
       </div>

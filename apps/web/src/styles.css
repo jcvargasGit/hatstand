@@ -11,6 +11,12 @@
   --success: #1a7f45;
   --client: #8c9af2;
   --link: #2b50c8;
+  --code-keyword: #8a2f9e;
+  --code-string: #1b6b3a;
+  --code-number: #944700;
+  --code-function: #1f56b5;
+  --code-type: #0b6670;
+  --code-property: #7a4a12;
   --ink-on-client: #14171f;
   --terminal: #14181f;
   font-family: 'Figtree Variable', system-ui, sans-serif;
@@ -32,6 +38,12 @@
     --warn: #f0c36d;
     --success: #62c98c;
     --link: #9db4ff;
+    --code-keyword: #d7a6f5;
+    --code-string: #8fd6a4;
+    --code-number: #f2b880;
+    --code-function: #9db4ff;
+    --code-type: #7fd3dc;
+    --code-property: #e6c98f;
   }
 }
 
@@ -2337,6 +2349,173 @@ button.danger {
 
 .file-preview pre {
   overflow-x: auto;
+}
+
+.file-preview blockquote {
+  margin: 0.6rem 0;
+  border-left: 3px solid var(--line);
+  padding-left: 0.8rem;
+  color: var(--muted);
+}
+
+.file-preview hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.file-preview .contains-task-list {
+  padding-left: 0.3rem;
+  list-style: none;
+}
+
+.file-preview .contains-task-list .contains-task-list {
+  padding-left: 1.4rem;
+}
+
+.file-preview .footnotes {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88em;
+}
+
+.file-preview .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* These scroll inside themselves. Their content does not count for the width of the panel they are in, so it never grows with them. */
+.markdown-table,
+.code-block,
+.mermaid-diagram {
+  contain: inline-size;
+}
+
+.markdown-table {
+  margin: 0.6rem 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.markdown-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.markdown-table :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  padding: 0.4rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.markdown-table :is(th, td):first-child {
+  border-left: 0;
+}
+
+.markdown-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown-table th {
+  background: var(--sidebar);
+  font-weight: 600;
+}
+
+.code-block {
+  margin: 0.6rem 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sidebar);
+  overflow: hidden;
+}
+
+.code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.code-block-bar button.quiet {
+  border-color: transparent;
+  padding: 0.15rem 0.45rem;
+  background: transparent;
+  font-size: inherit;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 0.2rem 0.75rem 0.65rem;
+  overflow-x: auto;
+}
+
+.code-keyword {
+  color: var(--code-keyword);
+}
+
+.code-string {
+  color: var(--code-string);
+}
+
+.code-number {
+  color: var(--code-number);
+}
+
+.code-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.code-function {
+  color: var(--code-function);
+}
+
+.code-type {
+  color: var(--code-type);
+}
+
+.code-property {
+  color: var(--code-property);
+}
+
+.code-deleted {
+  color: var(--danger);
+}
+
+/* A wide diagram shrinks to fit, but only while it can still be read. Past that, it scrolls. */
+.mermaid-diagram {
+  margin: 0.6rem 0;
+  overflow-x: auto;
+}
+
+.mermaid-diagram.is-loading {
+  height: 9rem;
+}
+
+.mermaid-diagram img {
+  display: block;
+  min-width: min(var(--diagram-width), 30rem);
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.mermaid-reason {
+  margin: 0.3rem 0;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .account-list {
@@ -5232,6 +5411,44 @@ html input[type='radio'] {
 .cm-md-list {
   color: var(--muted);
   font-weight: 700;
+}
+
+.cm-md-strike {
+  text-decoration: line-through;
+}
+
+.cm-md-task {
+  color: var(--muted);
+  font-family: 'JetBrains Mono Variable', monospace;
+}
+
+.cm-md-table {
+  font-family: 'JetBrains Mono Variable', monospace;
+  font-size: 0.92em;
+}
+
+.markdown-editor .cm-line.cm-md-quote {
+  border-left: 3px solid var(--line);
+  padding-left: 0.6rem;
+  color: var(--muted);
+}
+
+.cm-md-rule {
+  color: var(--muted);
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+
+/* The editor keeps every space of its text and breaks it anywhere. What is drawn inside it follows the rules of a preview. */
+.cm-md-drawn {
+  cursor: text;
+  white-space: normal;
+  word-break: normal;
+}
+
+.cm-md-drawn .file-preview {
+  max-height: none;
+  border: 0;
+  padding: 0;
 }
 
 .cm-md-link {

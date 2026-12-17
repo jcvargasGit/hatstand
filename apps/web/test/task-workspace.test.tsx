@@ -995,6 +995,18 @@ describe('ClientFiles', () => {
     await waitFor(() => expect(onOpenTask).toHaveBeenCalledWith('edit'));
   });
 
+  it('shows a file of code with the colors of its language', async () => {
+    invoke.mockImplementation(async (method: string) => {
+      if (method === 'listClientFiles') return [{ ...file, path: '/kb/plugin.json', name: 'plugin.json' }];
+      if (method === 'readClientFile') return { content: '{ "name": "acme" }', modifiedAt: 5 };
+      return undefined;
+    });
+    const { container } = render(<ClientFiles companyId="acme" scope="knowledge" refreshKey="" onOpenTask={vi.fn(async () => {})} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'plugin.json' }));
+    await waitFor(() => expect(container.querySelector('.code-string')?.textContent).toBe('"acme"'));
+    expect(container.querySelector('pre')?.textContent).toBe('{ "name": "acme" }');
+  });
+
   it('does not load remote images in a preview', async () => {
     invoke.mockImplementation(async (method: string) => {
       if (method === 'listClientFiles') return [file];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insertLink, toggleInline, toggleLinePrefix, type FormatEdit } from '../src/lib/markdown-format';
+import { insertBlock, insertLink, toggleInline, toggleLinePrefix, type FormatEdit } from '../src/lib/markdown-format';
 
 const apply = (text: string, edit: FormatEdit) => ({
   text: text.slice(0, edit.from) + edit.insert + text.slice(edit.to),
@@ -52,5 +52,38 @@ describe('line formats', () => {
 
   it('formats only the line with the cursor', () => {
     expect(apply('a\nb\nc', toggleLinePrefix('a\nb\nc', 2, 2, 'heading')).text).toBe('a\n## b\nc');
+  });
+});
+
+describe('crossed-out text and quotes', () => {
+  it('crosses out the selected words, and undoes it', () => {
+    expect(apply('old', toggleInline('old', 0, 3, 'strike'))).toEqual({ text: '~~old~~', selected: 'old' });
+    expect(apply('~~old~~', toggleInline('~~old~~', 2, 5, 'strike')).text).toBe('old');
+  });
+
+  it('quotes a list without losing it, and undoes it', () => {
+    expect(apply('- a\n- b', toggleLinePrefix('- a\n- b', 0, 7, 'quote')).text).toBe('> - a\n> - b');
+    expect(apply('> - a\n> - b', toggleLinePrefix('> - a\n> - b', 0, 11, 'quote')).text).toBe('- a\n- b');
+  });
+});
+
+describe('blocks', () => {
+  it('writes a table after the line with the cursor, with empty lines around it', () => {
+    const { text, selected } = apply('before\nafter', insertBlock('before\nafter', 2, 2, 'table'));
+    expect(text).toBe('before\n\n| Column 1 | Column 2 |\n| --- | --- |\n| Value | Value |\n\nafter');
+    expect(selected).toBe('Column 1');
+  });
+
+  it('uses the empty line with the cursor, and leaves a line to keep writing', () => {
+    expect(apply('', insertBlock('', 0, 0, 'diagram'))).toEqual({ text: '```mermaid\nflowchart LR\n  Start --> End\n```\n', selected: 'Start --> End' });
+    expect(apply('a\n\n', insertBlock('a\n\n', 3, 3, 'codeblock')).text).toBe('a\n\n```\ncode\n```\n');
+  });
+
+  it('turns the selected lines into code', () => {
+    expect(apply('one\ntwo', insertBlock('one\ntwo', 1, 5, 'codeblock'))).toEqual({ text: '```\none\ntwo\n```\n', selected: 'one\ntwo' });
+  });
+
+  it('uses a longer fence for code that has one inside', () => {
+    expect(apply('```\nx\n```', insertBlock('```\nx\n```', 0, 9, 'codeblock')).text).toBe('````\n```\nx\n```\n````\n');
   });
 });

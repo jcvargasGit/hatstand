@@ -52,6 +52,17 @@ describe('Markdown live preview', () => {
     expect(hiddenText(state)).toEqual([]);
   });
 
+  it('styles crossed-out text, quotes, checklists, tables and rules', () => {
+    const state = stateOf('~~old~~\n\n> quote\n\n- [x] done\n\n| a |\n| - |\n\n---\n\nnext');
+    expect(classes(state)).toEqual(expect.arrayContaining(['cm-md-strike', 'cm-md-quote', 'cm-md-task', 'cm-md-table', 'cm-md-rule']));
+    expect(hiddenText(state)).toEqual(['~~', '~~', '> ', '---']);
+  });
+
+  it('styles each line of a quote inside another one only once', () => {
+    const lines = markdownParts(stateOf('> one\n> > two\n\nnext')).filter((part) => part.className === 'cm-md-quote');
+    expect(lines.map((part) => part.from)).toEqual([0, 6]);
+  });
+
   it('styles the Markdown source without hiding anything', () => {
     const state = stateOf('# Title\n\n**bold** [docs](https://example.com)\n\nnext');
     const parts = markdownParts(state, false, false);

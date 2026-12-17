@@ -498,7 +498,13 @@ try {
   assert.ok(!readFileSync(sharedNotes, 'utf8').includes('Leído'), 'The note stays out of the notes of the agent.');
 
   // A link in the note can be read on a light and on a dark background, and the note has its formatting toolbar.
-  await page.locator('.terminal-notes').getByRole('toolbar', { name: 'Formatting' }).waitFor();
+  const noteToolbar = page.locator('.terminal-notes').getByRole('toolbar', { name: 'Formatting' });
+  await noteToolbar.waitFor();
+  const cutButtons = await noteToolbar.evaluate((toolbar) => {
+    const edges = toolbar.getBoundingClientRect();
+    return [...toolbar.querySelectorAll('button')].filter((button) => button.getBoundingClientRect().right > edges.right || button.getBoundingClientRect().bottom > edges.bottom).length;
+  });
+  assert.equal(cutButtons, 0, 'Every button of the toolbar fits in the narrow panel.');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await page.keyboard.type('https://example.com/docs');
