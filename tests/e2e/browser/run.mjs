@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const SUITES = ['connection', 'addresses', 'flows', 'new-task', 'devices', 'two-tabs', 'smoke', 'onboarding', 'workspaces', 'productivity', 'review', 'outside-changes', 'clients'];
+const SUITES = ['connection', 'addresses', 'flows', 'new-task', 'devices', 'two-tabs', 'smoke', 'onboarding', 'workspaces', 'productivity', 'review', 'outside-changes', 'clients', 'markdown'];
 const here = dirname(fileURLToPath(import.meta.url));
 // The suites read the list of methods, which is TypeScript.
 const tsx = pathToFileURL(createRequire(resolve(here, '../../../apps/server/package.json')).resolve('tsx')).href;

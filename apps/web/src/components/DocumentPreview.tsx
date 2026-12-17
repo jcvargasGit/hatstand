@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ClientFile } from '@hatstand/contract/api';
 import { useAction } from '../hooks/useAction';
 import { api } from '../lib/api';
+import { CodeBlock } from './CodeBlock';
 import { MarkdownView } from './MarkdownView';
 import { useCan } from '../lib/platform/platform';
 
@@ -50,7 +51,7 @@ export function DocumentPreview({ companyId, file, freshness, editorName, onOpen
         </button>
       </header>
       {error && <p className="error">{error}</p>}
-      <div className="doc-preview-body">{content !== null && (isMarkdown(file.name) ? <MarkdownView text={content} /> : <pre>{content}</pre>)}</div>
+      <div className="doc-preview-body">{content !== null && (isMarkdown(file.name) ? <MarkdownView text={content} /> : <CodeBlock code={content} fileName={file.name} />)}</div>
     </section>
   );
 }

@@ -8,8 +8,17 @@ const HEADING = /^ATXHeading([1-6])$/;
 const INLINE_STYLES: Record<string, string> = {
   Emphasis: 'cm-md-em',
   StrongEmphasis: 'cm-md-strong',
+  Strikethrough: 'cm-md-strike',
   InlineCode: 'cm-md-code',
   ListMark: 'cm-md-list',
+  TaskMarker: 'cm-md-task',
+};
+
+const BLOCK_STYLES: Record<string, string> = {
+  FencedCode: 'cm-md-codeblock',
+  Blockquote: 'cm-md-quote',
+  Table: 'cm-md-table',
+  HorizontalRule: 'cm-md-rule',
 };
 
 function activeLines(state: EditorState): Set<number> {
@@ -35,15 +44,17 @@ export function markdownParts(state: EditorState, editing = true, hideMarks = tr
       const parent = node.parent;
       if (heading) {
         parts.push({ type: 'line', from: state.doc.lineAt(from).from, className: `cm-md-h${heading[1]}` });
-      } else if (name === 'HeaderMark') {
+      } else if (name === 'HeaderMark' || name === 'QuoteMark') {
         hide(from, state.doc.sliceString(to, to + 1) === ' ' ? to + 1 : to);
-      } else if (name === 'EmphasisMark') {
+      } else if (name === 'EmphasisMark' || name === 'StrikethroughMark') {
         hide(from, to);
       } else if (name === 'CodeMark' && parent?.name === 'InlineCode') {
         hide(from, to);
-      } else if (name === 'FencedCode') {
+      } else if (BLOCK_STYLES[name]) {
+        if (parent?.name === name) return;
         const last = state.doc.lineAt(to).number;
-        for (let line = state.doc.lineAt(from).number; line <= last; line += 1) parts.push({ type: 'line', from: state.doc.line(line).from, className: 'cm-md-codeblock' });
+        for (let line = state.doc.lineAt(from).number; line <= last; line += 1) parts.push({ type: 'line', from: state.doc.line(line).from, className: BLOCK_STYLES[name] });
+        if (name === 'HorizontalRule') hide(from, to);
       } else if (name === 'Link' && node.getChild('URL')) {
         parts.push({ type: 'mark', from, to, className: 'cm-md-link' });
       } else if ((name === 'LinkMark' || name === 'URL') && parent?.name === 'Link' && parent.getChild('URL')) {

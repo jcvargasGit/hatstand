@@ -1,9 +1,11 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { syntaxHighlighting } from '@codemirror/language';
 import { Compartment, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, placeholder } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
 import { useEffect, useRef, type RefObject } from 'react';
+import { codeHighlighter, findLanguage } from '../lib/code-highlight';
+import { drawnMarkdownBlocks, editingTracker } from '../lib/markdown-blocks';
 import { applyMarkdownFormat } from '../lib/markdown-commands';
 import { markdownLivePreview, markdownSourceStyles } from '../lib/markdown-live-preview';
 
@@ -21,14 +23,14 @@ type MarkdownEditorProps = {
   onLeave: () => void;
 };
 
-const modeExtension = (mode: MarkdownEditorMode): Extension => (mode === 'rich' ? markdownLivePreview : [markdownSourceStyles, EditorView.editorAttributes.of({ class: 'cm-md-source' })]);
+const modeExtension = (mode: MarkdownEditorMode): Extension => (mode === 'rich' ? [markdownLivePreview, drawnMarkdownBlocks] : [markdownSourceStyles, EditorView.editorAttributes.of({ class: 'cm-md-source' })]);
 
 /**
  * CodeMirror falls back to a highlight style with fixed colors made for a light theme, which cannot be read
- * on a dark one. Registering a style of our own, even an empty one, turns that fallback off, so the text
- * takes its colors from the classes of the live preview.
+ * on a dark one. Registering a highlighter of our own turns that fallback off. Ours only names the parts of
+ * code, so the rest of the text takes its colors from the classes of the live preview.
  */
-const noFixedColors = syntaxHighlighting(HighlightStyle.define([]));
+const themeColors = syntaxHighlighting(codeHighlighter);
 
 const formatKeys = keymap.of([
   { key: 'Mod-b', run: (view) => applyMarkdownFormat(view, 'bold') },
@@ -50,8 +52,9 @@ export function MarkdownEditor({ initialValue, label, placeholderText, mode = 'r
       doc: initialValue,
       extensions: [
         minimalSetup,
-        noFixedColors,
-        markdown({ base: markdownLanguage }),
+        themeColors,
+        markdown({ base: markdownLanguage, codeLanguages: findLanguage }),
+        editingTracker,
         modeSlot.current.of(modeExtension(mode)),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': label }),
