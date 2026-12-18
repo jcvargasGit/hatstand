@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { buildTaskContext, CHAT_TIMEOUT_MS, chatRequestSchema, MAX_CHAT_HISTORY, parseChatOutput, resolveRelated, type ChatAnswer } from '@hatstand/contract/backlog-chat';
+import { resolveModel } from '@hatstand/contract/models';
 import type { Account } from '@hatstand/contract/schemas';
 import { execFileRunner, type AgentLaunch, type AgentRunner, type RunResult } from './agent-run';
 import { buildBacklogChatPrompt } from './agents/backlog-chat-prompt';
@@ -77,7 +78,7 @@ export class BacklogChat {
       history: request.history.slice(-MAX_CHAT_HISTORY),
       question: request.question,
     });
-    const launch = buildChatLaunch(account, prompt, this.shellPath);
+    const launch = buildChatLaunch({ ...account, model: resolveModel(account, company) }, prompt, this.shellPath);
     const executable = findExecutable('claude', this.shellPath);
     if (!executable) throw new Error('claude was not found on your PATH. Install it and sign in, then try again.');
     mkdirSync(this.paths.chatDir, { recursive: true });

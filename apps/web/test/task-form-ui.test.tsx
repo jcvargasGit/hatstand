@@ -100,6 +100,17 @@ describe('the new task page', () => {
     expect(within(screen.getByRole('combobox', { name: /^Guide/ })).getAllByRole('option').map((option) => option.textContent)).toEqual(['No guide', 'Write an RFC', 'Investigate a bug', 'Implement a task']);
   });
 
+  it('creates the task with a model of its own', async () => {
+    const onCreated = vi.fn(async () => {});
+    render(<NewTaskPage snapshot={snapshotOf([])} initialDraft={startDraft(snapshotOf([]), 'acme')} onCreated={onCreated} onChanged={vi.fn(async () => {})} />);
+    await userEvent.type(screen.getByLabelText('Task title'), 'Export invoices');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'opus');
+    await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    const model = { agent: 'claude-code', name: 'opus' };
+    expect(invoke.mock.calls.some((call) => JSON.stringify(call).includes(JSON.stringify(model)))).toBe(true);
+  });
+
   it('creates the task with its agent and priority, and says the agent starts at once', async () => {
     const onCreated = vi.fn(async () => {});
     render(<NewTaskPage snapshot={snapshotOf([])} initialDraft={startDraft(snapshotOf([]), 'acme')} onCreated={onCreated} onChanged={vi.fn(async () => {})} />);

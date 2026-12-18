@@ -33,6 +33,7 @@ export function TaskSettings({ snapshot, task, company, playbooks, isLive, effec
     if (next.playbookId !== undefined) void onGuideChange(next.playbookId || null);
     if (next.areaId !== undefined) void patch({ subdomainId: next.areaId });
     if (next.accountId !== undefined) void patch({ accountId: next.accountId });
+    if ('model' in next) void patch({ model: next.model ?? null });
     if (next.priority !== undefined) void patch({ priority: next.priority });
     if (next.isolated !== undefined) void patch({ isolated: next.isolated });
     if (next.projectIds !== undefined) void patch({ projectIds: next.projectIds });
@@ -55,7 +56,7 @@ export function TaskSettings({ snapshot, task, company, playbooks, isLive, effec
             playbooks={playbooks}
             lead={<ChangeClient snapshot={snapshot} task={task} onChanged={onChanged} />}
             changing={task.worktrees.map((worktree) => worktree.projectId)}
-            note={isLive ? 'Changes to the agent or repositories apply to the next session.' : undefined}
+            note={isLive ? 'Changes to the agent, its model or the repositories apply to the next session.' : undefined}
             guideStep={task.guide && <GuideStepSelect task={task} guide={task.guide} onChanged={onChanged} />}
             onChange={change}
             onAreaCreated={(subdomainId) => patch({ subdomainId })}

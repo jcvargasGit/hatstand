@@ -2,10 +2,12 @@ import { FolderGit2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { PlaybookSummary, Snapshot } from '@hatstand/contract/api';
 import { accountsForClient } from '@hatstand/contract/accounts';
+import { inheritedModelName } from '@hatstand/contract/models';
 import type { Company } from '@hatstand/contract/schemas';
 import { workRepositories } from '@hatstand/contract/work-repos';
 import { orderGuidesByUse, type TaskChoices } from '../lib/task-form';
 import { AreaCreator } from './AreaCreator';
+import { ModelSelect } from './ModelSelect';
 import { PrioritySelect } from './PrioritySelect';
 import { RepoDialog } from './RepoDialog';
 
@@ -28,7 +30,7 @@ type TaskSettingsFieldsProps = {
   onAreaCreated: (areaId: string) => unknown;
 };
 
-/** Client, guide, area, agent, priority, code and repositories: the settings beside the description of a task. */
+/** Client, guide, area, agent, model, priority, code and repositories: the settings beside the description of a task. */
 export function TaskSettingsFields({ snapshot, company, choices, playbooks, clients, lead, changing = [], note, guideStep, children, onChange, onAreaCreated }: TaskSettingsFieldsProps) {
   const [choosingRepos, setChoosingRepos] = useState(false);
   const guides = orderGuidesByUse(playbooks, snapshot.guideUsage ?? {});
@@ -36,6 +38,8 @@ export function TaskSettingsFields({ snapshot, company, choices, playbooks, clie
   const selectedRepos = repos.filter((repo) => choices.projectIds.includes(repo.id));
   const guide = playbooks.find((playbook) => playbook.id === choices.playbookId);
   const noGuideHint = repos.length > 0 ? 'Counts as code work, up to a merged pull request.' : 'Goes from not started to done.';
+  const accounts = company ? accountsForClient(snapshot.accounts.accounts, company.id) : [];
+  const account = accounts.find((item) => item.id === choices.accountId) ?? accounts[0];
   const focusFolders = company?.subdomains.find((area) => area.id === choices.areaId)?.folders ?? [];
 
   return (
@@ -86,13 +90,19 @@ export function TaskSettingsFields({ snapshot, company, choices, playbooks, clie
         <label className="stacked-field">
           Agent
           <select value={choices.accountId} onChange={(event) => onChange({ accountId: event.target.value })}>
-            {accountsForClient(snapshot.accounts.accounts, company.id).map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name} ({account.label})
+            {accounts.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} ({item.label})
               </option>
             ))}
           </select>
         </label>
+      )}
+      {company && account && (
+        <div className="stacked-field">
+          <span>Model</span>
+          <ModelSelect key={account.type} agent={account.type} model={choices.model} inherited={inheritedModelName(account, company)} onChange={(model) => onChange({ model })} />
+        </div>
       )}
       <label className="stacked-field">
         Priority

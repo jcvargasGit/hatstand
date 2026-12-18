@@ -21,6 +21,7 @@ function cloneTask(store: Store, task: Task, companyId: string, carried: Carried
     title: task.title,
     description: task.description,
     accountId: carried.accountId,
+    model: task.model,
     checklist: task.checklist.map((item) => item.text),
     isolated: task.isolated,
     priority: task.priority,

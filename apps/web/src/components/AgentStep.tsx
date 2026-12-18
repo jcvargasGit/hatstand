@@ -83,7 +83,7 @@ export function AgentStep({ company, accounts, onSave }: AgentStepProps) {
           </div>
         </>
       )}
-      <AgentChoice company={company} accounts={usable} onSave={onSave} />
+      <AgentChoice company={company} accounts={usable} account={account} onSave={onSave} />
       <details className="field-block">
         <summary>Add an account only for this client</summary>
         <AccountForm companyId={company.id} onAdded={(added) => onSave({ ...company, defaultAccountId: added.id })} />

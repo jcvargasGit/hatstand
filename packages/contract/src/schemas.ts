@@ -12,6 +12,12 @@ export const accountSchema = z.object({
   companyId: z.string().min(1).optional(),
 });
 
+/** A model somebody chose, with the agent it belongs to: another agent does not know it. */
+export const agentModelSchema = z.object({
+  agent: accountSchema.shape.type,
+  name: z.string().trim().min(1),
+});
+
 export const accountsFileSchema = z.object({
   defaultAccountId: z.string().optional(),
   accounts: z.array(accountSchema),
@@ -161,6 +167,8 @@ export const companySchema = z.object({
   photo: clientPhotoSchema.optional(),
   rootDir: z.string().optional(),
   defaultAccountId: z.string().optional(),
+  /** The model of the sessions of this client, for the tasks that choose none. */
+  model: agentModelSchema.optional(),
   defaultPlaybookId: z.string().optional(),
   origin: z.enum(['scratch', 'existing']).default('existing'),
   hasCode: z.boolean().default(true),
@@ -341,6 +349,7 @@ export const taskSchema = z.object({
   parentId: z.string().optional(),
   projectIds: z.array(z.string()).default([]),
   accountId: z.string().optional(),
+  model: agentModelSchema.optional(),
   source: taskSourceSchema.optional(),
   guide: taskGuideSchema.optional(),
   backlogPlan: backlogPlanLinkSchema.optional(),
@@ -367,12 +376,16 @@ export const newTaskSchema = z.object({
   parentId: z.string().optional(),
   projectIds: z.array(z.string()).optional(),
   accountId: z.string().optional(),
+  model: agentModelSchema.optional(),
   playbookId: z.string().optional(),
   checklist: z.array(z.string()).optional(),
   rank: z.number().optional(),
   isolated: z.boolean().optional(),
   priority: taskPrioritySchema.optional(),
 });
+
+/** JSON cannot say "undefined", so null is how a screen clears a field. It is never written to disk. */
+const clearable = <Schema extends z.ZodType>(schema: Schema) => schema.nullable().transform((value) => value ?? undefined);
 
 /** What turns an inbox item into a task: the same choices as a new task. */
 export const taskSetupSchema = z.object({
@@ -382,12 +395,10 @@ export const taskSetupSchema = z.object({
   projectIds: z.array(z.string()).default([]),
   playbookId: z.string().optional(),
   accountId: z.string().optional(),
+  model: clearable(agentModelSchema).optional(),
   priority: taskPrioritySchema.optional(),
   isolated: z.boolean().optional(),
 });
-
-/** JSON cannot say "undefined", so null is how a screen clears a field. It is never written to disk. */
-const clearable = <Schema extends z.ZodType>(schema: Schema) => schema.nullable().transform((value) => value ?? undefined);
 
 export const taskPatchSchema = z
   .object({
@@ -401,6 +412,7 @@ export const taskPatchSchema = z
     parentId: z.string(),
     projectIds: z.array(z.string()),
     accountId: z.string(),
+    model: clearable(agentModelSchema),
     archivedAt: clearable(z.string()),
     guide: taskGuideSchema,
     isolated: z.boolean(),
@@ -483,6 +495,7 @@ export type PlaybookStep = z.infer<typeof playbookStepSchema>;
 export type TaskGuide = z.infer<typeof taskGuideSchema>;
 export type SubagentRun = z.infer<typeof subagentRunSchema>;
 export type Account = z.infer<typeof accountSchema>;
+export type AgentModel = z.infer<typeof agentModelSchema>;
 export type AccountsFile = z.infer<typeof accountsFileSchema>;
 export type Subdomain = z.infer<typeof subdomainSchema>;
 export type StayAwakeMode = z.infer<typeof stayAwakeModeSchema>;

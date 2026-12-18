@@ -21,6 +21,7 @@ Notable changes to Hatstand are recorded here. The format follows [Keep a Change
 - **Epics with subtasks**: a **+** on the row of a task in the sidebar creates a subtask of it, and **Epic**, in Task settings, sets, changes or removes the epic of a task. **Epics**, in each client of the sidebar, lists every epic with all its subtasks, open and closed, and says how many are closed, such as 1/3. In **Tasks**, a subtask names its epic. An epic is ready to close only when every subtask is closed, and deleting, closing or archiving an epic does the same to its subtasks, after a warning.
 - Markdown shows tables, checklists, crossed-out text, footnotes, code with colors and **Mermaid diagrams**, in every preview and in the text fields. A table or a diagram in a text field turns into its Markdown when you enter it. The toolbar has buttons for crossed-out text, a quote, a code block, a table and a diagram, and a code block has **Copy code**.
 - Files of code in **Documents** show their colors.
+- **Default model** for a client, in its Agent step, and **Model** for a task. With neither, the agent uses the model of its account or its own default.
 
 ### Changed
 
