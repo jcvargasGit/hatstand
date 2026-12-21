@@ -58,6 +58,15 @@ try {
   });
 
   await page.getByRole('heading', { name: 'Add your first client' }).waitFor();
+  const iconAddress = await page.locator('link[rel="icon"]').evaluate((link) => link.href);
+  assert.match(iconAddress, /\/assets\/icon-[\w-]+\.svg$/, 'the name of the icon changes with its content');
+  const loadedIcon = await page.evaluate(async (address) => {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    return (await fetch(address)).headers.get('content-type');
+  }, iconAddress);
+  assert.equal(loadedIcon, 'image/svg+xml');
   await shot(page, '1-first-client');
   await page.getByLabel('Client or project name').fill('Acme Studio');
   await page.getByLabel(/I already have folders/).check();
