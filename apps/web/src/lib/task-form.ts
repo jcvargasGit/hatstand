@@ -1,5 +1,5 @@
 import type { PlaybookSummary, Snapshot } from '@hatstand/contract/api';
-import type { Company, Task, TaskPriority } from '@hatstand/contract/schemas';
+import type { AgentModel, Company, Task, TaskPriority } from '@hatstand/contract/schemas';
 import { starterGuideId } from '@hatstand/contract/task-types';
 import { suggestedRepositoryIds } from '@hatstand/contract/work-repos';
 import { sharedSubdomain } from './today';
@@ -10,6 +10,8 @@ export type TaskChoices = {
   playbookId: string;
   areaId: string;
   accountId: string;
+  /** The model of this task only. Without it, the task uses the one of its client. */
+  model?: AgentModel;
   priority: TaskPriority;
   isolated: boolean;
   projectIds: string[];
@@ -60,6 +62,7 @@ export function choicesOf(task: Task, snapshot: Pick<Snapshot, 'accounts' | 'com
     playbookId: task.guide?.playbookId ?? '',
     areaId: task.subdomainId ?? suggestedArea(company, task.projectIds),
     accountId: task.accountId ?? defaultAccountId(snapshot, company),
+    model: task.model,
     priority: task.priority,
     isolated: task.isolated,
     projectIds: task.projectIds,

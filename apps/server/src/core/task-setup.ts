@@ -83,6 +83,7 @@ export function saveTaskDraft(store: Store, draftId: string | null, input: NewTa
     subdomainId: form.areaId || undefined,
     projectIds: form.projectIds,
     accountId: form.accountId || undefined,
+    model: form.model,
     priority: form.priority,
     isolated: form.isolated,
   };

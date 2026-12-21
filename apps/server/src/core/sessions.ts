@@ -21,6 +21,7 @@ import type { SecretStore } from './secrets';
 import { findExecutable } from './shell';
 import { readClientInstructions } from './starter-files';
 import { accountsForClient } from '@hatstand/contract/accounts';
+import { resolveModel } from '@hatstand/contract/models';
 import { activeKnowledgeDir, activePlanning } from './active-folders';
 import { backlogPromptInput } from './backlog-plan';
 import { activeWorktrees, companyWithCode, reposOutside, sessionFolder, splitSessionFolders, taskArea, workingDirFor, taskFocus, taskFolderPaths, taskKnowledgeFolder, taskRepositories } from './task-folders';
@@ -238,7 +239,7 @@ export class SessionManager {
     adapter.prepareSession?.({ sessionDir, promptFile, settingsFile });
     this.changes.prepareSession(session, [...folders.ownDirs, ...folders.addDirs]);
     const launch = adapter.buildLaunch({
-      account,
+      account: { ...account, model: resolveModel(account, company, task) },
       company: { ...company, context: { ...company.context, pluginDir } },
       task,
       sessionId: session.id,

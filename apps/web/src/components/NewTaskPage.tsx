@@ -91,8 +91,8 @@ export function NewTaskPage({ snapshot, initialDraft, onDraftChange, onMoveToWin
       priority: current.priority,
     };
     const savedId = draft.ideaId ?? (await saving.finish());
-    if (savedId) return (await api.makeTask(savedId, { ...choices, description: draft.description })).id;
-    return (await api.createTask({ ...choices, companyId: current.companyId, parentId: epic?.id, description: draft.description.trim() || undefined })).id;
+    if (savedId) return (await api.makeTask(savedId, { ...choices, model: current.model ?? null, description: draft.description })).id;
+    return (await api.createTask({ ...choices, model: current.model, companyId: current.companyId, parentId: epic?.id, description: draft.description.trim() || undefined })).id;
   };
 
   const create = (startNow: boolean) =>

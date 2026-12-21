@@ -50,6 +50,16 @@ describe('turning an inbox item into a task', () => {
     expect(testHome.store.snapshot().guideUsage).toEqual({ bug: 1 });
   });
 
+  it('takes the model of the form, and goes back to the default when the form has none', () => {
+    const model = { agent: 'claude-code' as const, name: 'opus' };
+    const chosen = makeTaskFromIdea(deps(), idea().id, { title: 'Export is slow', model });
+    expect(testHome.store.findTask(chosen.id).model).toEqual(model);
+    const item = idea();
+    testHome.store.updateTask(item.id, { model });
+    makeTaskFromIdea(deps(), item.id, { title: 'Export is slow', model: null });
+    expect(testHome.store.findTask(item.id).model).toBeUndefined();
+  });
+
   it('works without a guide, and keeps the title as written when it did not change', () => {
     const item = idea();
     const task = makeTaskFromIdea(deps(), item.id, { title: 'Export is slow' });
@@ -84,6 +94,14 @@ describe('saving the New task form as a draft', () => {
       isolated: false,
       draft: { playbookId: 'bug', guideChosen: true, areaChosen: true, untitled: false, suggestionKey: 'new-task-1' },
     });
+  });
+
+  it('keeps the model chosen in the form, and forgets it when the person takes it away', () => {
+    const model = { agent: 'claude-code' as const, name: 'opus' };
+    const id = saveTaskDraft(testHome.store, null, form({ model })) ?? '';
+    expect(testHome.store.findTask(id).model).toEqual(model);
+    saveTaskDraft(testHome.store, id, form());
+    expect(testHome.store.findTask(id).model).toBeUndefined();
   });
 
   it('writes the same draft again as the person types, and never a second one', () => {

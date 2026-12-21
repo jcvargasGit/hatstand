@@ -1,13 +1,17 @@
+import { inheritedModelName } from '@hatstand/contract/models';
 import type { Account, Company } from '@hatstand/contract/schemas';
 import { AssistantRunSettings } from './AssistantRunSettings';
+import { ModelSelect } from './ModelSelect';
 
 type AgentChoiceProps = {
   company: Company;
   accounts: Account[];
+  /** The account the sessions of this client use. */
+  account: Account | undefined;
   onSave: (company: Company) => Promise<void>;
 };
 
-export function AgentChoice({ company, accounts, onSave }: AgentChoiceProps) {
+export function AgentChoice({ company, accounts, account, onSave }: AgentChoiceProps) {
   return (
     <>
       <label className="field-block">
@@ -17,13 +21,20 @@ export function AgentChoice({ company, accounts, onSave }: AgentChoiceProps) {
           onChange={(event) => void onSave({ ...company, defaultAccountId: event.target.value || undefined })}
         >
           <option value="">Use my default</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name} ({account.label})
+          {accounts.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name} ({item.label})
             </option>
           ))}
         </select>
       </label>
+      {account && (
+        <div className="field-block">
+          <h3>Default model</h3>
+          <ModelSelect key={account.type} agent={account.type} model={company.model} inherited={inheritedModelName(account)} onChange={(model) => void onSave({ ...company, model })} />
+          <p className="hint">For the tasks that choose no model of their own.</p>
+        </div>
+      )}
       <label className="check">
         <input
           type="checkbox"

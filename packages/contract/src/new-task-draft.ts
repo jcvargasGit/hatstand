@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { taskPrioritySchema } from './schemas';
+import { agentModelSchema, taskPrioritySchema } from './schemas';
 
 /** A task being written: everything the New task form holds, so it can move to a window of its own and lose nothing. */
 export const newTaskDraftSchema = z.object({
@@ -9,6 +9,7 @@ export const newTaskDraftSchema = z.object({
   playbookId: z.string().default(''),
   areaId: z.string().default(''),
   accountId: z.string().default(''),
+  model: agentModelSchema.optional(),
   priority: taskPrioritySchema.default('none'),
   isolated: z.boolean().default(true),
   projectIds: z.array(z.string()).default([]),

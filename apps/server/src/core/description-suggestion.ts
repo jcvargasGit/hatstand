@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { parseSuggestionOutput, SUGGESTION_TIMEOUT_MS, suggestionRequestSchema, type DescriptionSuggestion } from '@hatstand/contract/description-suggestion';
 import { areaFolder as areaFolderName } from '@hatstand/contract/areas';
 import { descriptionInstructionsFor } from '@hatstand/contract/description-instructions';
+import { resolveModel } from '@hatstand/contract/models';
 import type { Account } from '@hatstand/contract/schemas';
 import { activeKnowledgeDir } from './active-folders';
 import { execFileRunner, type AgentLaunch, type AgentRunner, type RunResult } from './agent-run';
@@ -84,7 +85,7 @@ export class DescriptionSuggester {
       instructions: request.instructions ?? descriptionInstructionsFor(area),
     });
     const folders = [knowledgeDir, ...(areaFolder ? [areaFolder] : []), ...repositories.map((repo) => repo.path)].filter((dir) => existsSync(dir));
-    const launch = buildSuggestionLaunch(account, prompt, folders, this.shellPath);
+    const launch = buildSuggestionLaunch({ ...account, model: resolveModel(account, company) }, prompt, folders, this.shellPath);
     const executable = findExecutable('claude', this.shellPath);
     if (!executable) throw new Error('claude was not found on your PATH. Install it and sign in, then try again.');
     const cwd = repositories[0]?.path ?? folders[0] ?? this.paths.home;

@@ -70,6 +70,8 @@ await withHatstand(
       if ((await noteOf(page).count()) === 0) await page.getByRole('button', { name: 'Show agent work' }).click();
       await noteOf(page).waitFor();
     }
+    const room = await laptop.locator('.terminal-note-editor .markdown-editor').evaluate((element) => element.clientHeight);
+    assert.ok(room >= 40, `a small window keeps room to write the note: ${room}px`);
     const readNote = () => call('readTaskNote', { taskId: tasks[0].id });
     await noteOf(desk).fill('Written at the desk');
     await eventually(readNote, (note) => note.includes('Written at the desk'), 'the first note is saved');

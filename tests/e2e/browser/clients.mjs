@@ -360,8 +360,17 @@ try {
   const openTasks = acmeTasks.getByRole('group', { name: 'Acme open tasks' });
   const acmeEpics = acmeTasks.getByRole('group', { name: 'Acme epics' });
   const addSubtask = async (title, list, label) => {
-    await list.locator('.tree-task[title="Epica de prueba"]').hover();
-    await list.getByRole('button', { name: `New subtask of ${acme.id}#${epic.number}, in ${label}`, exact: true }).click();
+    const add = list.getByRole('button', { name: `New subtask of ${acme.id}#${epic.number}, in ${label}`, exact: true });
+    // The list can still move the row away from the pointer, which hides the button, so it is pointed at again.
+    for (let attempt = 1; ; attempt += 1) {
+      await list.locator('.tree-task[title="Epica de prueba"]').hover();
+      try {
+        await add.click({ timeout: 2_000 });
+        break;
+      } catch (error) {
+        if (attempt === 5) throw error;
+      }
+    }
     await page.getByRole('note', { name: 'Epic of this task' }).getByText('Epica de prueba').waitFor();
     assert.equal(await page.getByRole('combobox', { name: /^Client/ }).count(), 0, 'A subtask stays in the client of its epic.');
     await page.getByLabel('Task title').fill(title);

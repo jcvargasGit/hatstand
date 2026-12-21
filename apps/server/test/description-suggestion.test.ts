@@ -144,6 +144,13 @@ describe('the suggester', () => {
     expect(launch?.args).not.toContain('--dangerously-skip-permissions');
   });
 
+  it('uses the model of the client before the one of the account', async () => {
+    store.saveCompany({ ...store.readCompany('acme'), defaultAccountId: claude.id, model: { agent: 'claude-code', name: 'sonnet' } });
+    const runner = answering();
+    await new DescriptionSuggester(paths, store, bin, runner).suggest(request);
+    expect(runner.mock.calls[0]?.[1].args).toEqual(expect.arrayContaining(['--model', 'sonnet']));
+  });
+
   const sentPrompt = (runner: ReturnType<typeof vi.fn<SuggestionRunner>>) => runner.mock.calls.at(-1)?.[1].args[1] ?? '';
   const answering = () => vi.fn<SuggestionRunner>(async () => ({ stdout: envelope('{"description": "Better"}') }));
   const addArea = (descriptionPrompt?: string) => {
