@@ -12,7 +12,8 @@ Do not open a visible Hatstand window while the person is working.
 
 ## Do not touch real data
 
-- The server uses `~/.hatstand-server-dev`, and `pnpm dev` keeps what the window remembers in `~/.hatstand-dev`. The data the person works with is in `~/.hatstand`, so never point a test at that folder.
+- The server uses `~/.hatstand-server-dev`, unless `.env.local` names another folder, which can be the real one. A `HATSTAND_HOME` in the terminal turns that file off, so always set a throwaway one, also for `pnpm server:token` and the other commands.
+- `pnpm dev` keeps what the window remembers in `~/.hatstand-dev`. The data the person works with is in `~/.hatstand`, so never point a test at that folder.
 - Never run `pnpm server:backup`, `pnpm desktop:export-keys` or `HATSTAND_REAL_DATA=1` on the folder of the person. Test them with a made-up one.
 - `pnpm dev:sync` replaces the data in `~/.hatstand-server-dev` with a copy of the real one. Run it only when the person asks, and keep safe mode on there.
 - Keep safe mode on when you start the server outside a test.

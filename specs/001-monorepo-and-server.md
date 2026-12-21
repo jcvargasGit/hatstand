@@ -475,7 +475,7 @@ It proves that our code is right for the answers we expect, and not that GitHub 
 | `pnpm server:start` | **Starts everything.** It builds the web app and gives it to the browser |
 | `pnpm hatstand` | The same, and opens the page in the browser. If the server is already running, it only opens the page |
 | `pnpm server:pair`, `pnpm server:devices` | Add, list and remove devices |
-| `pnpm server:token` | Gives a token, to test by hand. It finds which server is running, the normal one or the sandbox |
+| `pnpm server:token` | Gives a token, to test by hand. It finds which server is running, the normal one or the sandbox, and if there is none it says where it looked |
 | `pnpm server:check` | Shows what this computer has |
 | `pnpm server:sandbox` | Starts the sandbox |
 | `pnpm server:backup` | Makes a checked copy of a data folder |
@@ -494,6 +494,7 @@ It proves that our code is right for the answers we expect, and not that GitHub 
 | `HATSTAND_SAFE_MODE` | `on` | |
 | `HATSTAND_KEY_FILE` | None | |
 | `HATSTAND_REAL_DATA` | None | `1` lets the server use `~/.hatstand`, after a checked backup |
+| `HATSTAND_ENV_FILE` | `.env.local` | The file with these settings. `open`, `start`, `token`, `pair`, `devices` and `check` read it. A terminal with its own `HATSTAND_HOME` ignores it |
 
 The server refuses `~/.hatstand-dev`, and `~/.hatstand` without `HATSTAND_REAL_DATA=1`, also through a link. Any other folder outside a repository is accepted.
 

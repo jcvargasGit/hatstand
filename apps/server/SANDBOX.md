@@ -4,7 +4,7 @@
 pnpm server:sandbox
 ```
 
-It starts the server at <http://127.0.0.1:4318> with a made-up client, and with everything outside replaced by a stand-in on this computer. It needs no internet, no account and no real key. Its data is in the temporary folder of the computer. Add `--fresh` to start over.
+It starts the server at <http://127.0.0.1:4318> with a made-up client, and with everything outside replaced by a stand-in on this computer. It needs no internet, no account and no real key. Its data is in the temporary folder of the computer. Add `--fresh` to start over. It does not read `.env.local`.
 
 It proves that our code is right for the answers we expect. It does not prove that GitHub answers like that.
 

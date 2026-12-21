@@ -2,6 +2,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { withLocalEnv } from './local-env.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const server = resolve(root, 'apps/server');
@@ -17,8 +18,18 @@ if (command in entries && existsSync(resolve(root, 'apps/web/node_modules'))) {
   }
 }
 
+// The sandbox has a world of its own, and a backup says its folders.
+const usesLocalEnv = !['sandbox', 'backup'].includes(command);
+let env;
+try {
+  env = usesLocalEnv ? withLocalEnv(process.env, resolve(root, '.env.local')) : process.env;
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
 const entry = command in entries ? [...entries[command], ...args] : ['src/cli/main.ts', command, ...args];
-const child = spawn(process.execPath, ['--import', 'tsx', ...entry], { cwd: server, stdio: 'inherit' });
+const child = spawn(process.execPath, ['--import', 'tsx', ...entry], { cwd: server, stdio: 'inherit', env });
 // With Ctrl+C the terminal tells both processes. Any other way of stopping tells only this one.
 process.on('SIGINT', () => {});
 process.on('SIGTERM', () => child.kill('SIGTERM'));
