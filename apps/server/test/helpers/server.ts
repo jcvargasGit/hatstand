@@ -73,7 +73,7 @@ export async function stopServers(): Promise<void> {
   for (const server of running) await server.stop();
 }
 
-export const testSettings = (home: string, change: Partial<Settings> = {}): Settings => ({ home, host: '127.0.0.1', port: 0, origins: [], safeMode: true, keyFile: null, realData: false, ...change });
+export const testSettings = (home: string, change: Partial<Settings> = {}): Settings => ({ home, host: '127.0.0.1', port: 0, origins: [], safeMode: true, keyFile: null, realData: false, browser: 'default', ...change });
 
 type StartOptions = Partial<Omit<ServerOptions, 'settings'>> & { settings?: Partial<Settings>; home?: TestHome };
 

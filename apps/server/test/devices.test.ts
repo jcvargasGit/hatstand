@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DeviceInfo, PairingInvite } from '@hatstand/contract/api';
@@ -102,7 +102,7 @@ describe('what stops working with time', () => {
     const fresh = codes.issue().code;
     expect(codes.use(fresh)).toBe('blocked');
     now += 60_001;
-    expect(codes.use(fresh)).toBe('right');
+    expect(codes.use(fresh)).toEqual({ appWindow: false });
   });
 
   it('a ticket after 30 seconds', () => {
@@ -113,6 +113,15 @@ describe('what stops working with time', () => {
     expect(tickets.use(fresh)).toBe('b');
     now = 30_001;
     expect(tickets.use(old)).toBeNull();
+  });
+
+  it('nothing for a device saved before it could say which window it is', () => {
+    const home = makeHome();
+    const file = join(home.root, 'devices.json');
+    const saved = { id: crypto.randomUUID(), name: 'Old', tokenHash: 'a'.repeat(64), createdAt: '2026-01-01T00:00:00.000Z', lastUsedAt: '2026-01-01T00:00:00.000Z' };
+    writeFileSync(file, JSON.stringify({ devices: [saved] }));
+    expect(new Devices(file).list()).toMatchObject([{ id: saved.id, name: 'Old' }]);
+    home.remove();
   });
 
   it('a device not used in 30 days', () => {

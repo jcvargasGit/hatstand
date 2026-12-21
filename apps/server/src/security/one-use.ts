@@ -32,19 +32,20 @@ export class Tickets {
 const plainCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export type PairingCode = { code: string; expiresAt: string };
+/** `by` is the device that asked for the code. `appWindow` says that the code is for the window that "pnpm hatstand" opens. */
+type CodeUse = { by?: string; appWindow: boolean };
 
 export class PairingCodes {
-  private readonly codes = new Map<string, { expiresAt: number; by?: string }>();
+  private readonly codes = new Map<string, CodeUse & { expiresAt: number }>();
   private wrongAt: number[] = [];
   private blockedUntil = 0;
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  /** `by` is the device that asked for it. */
-  issue(by?: string): PairingCode {
+  issue({ by, appWindow }: CodeUse = { appWindow: false }): PairingCode {
     const letters = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
     const expiresAt = this.now() + PAIRING_CODE_MS;
-    this.codes.set(letters, { expiresAt, by });
+    this.codes.set(letters, { expiresAt, by, appWindow });
     return { code: `${letters.slice(0, 5)}-${letters.slice(5)}`, expiresAt: new Date(expiresAt).toISOString() };
   }
 
@@ -53,12 +54,12 @@ export class PairingCodes {
     for (const [letters, { by }] of this.codes) if (by === deviceId) this.codes.delete(letters);
   }
 
-  use(code: string): 'right' | 'wrong' | 'blocked' {
+  use(code: string): { appWindow: boolean } | 'wrong' | 'blocked' {
     if (this.now() < this.blockedUntil) return 'blocked';
     const letters = plainCode(code);
-    const expiresAt = this.codes.get(letters)?.expiresAt;
+    const found = this.codes.get(letters);
     this.codes.delete(letters);
-    if (expiresAt !== undefined && expiresAt >= this.now()) return 'right';
+    if (found && found.expiresAt >= this.now()) return { appWindow: found.appWindow };
     this.wrongAt = [...this.wrongAt.filter((at) => this.now() - at < BLOCK_MS), this.now()];
     if (this.wrongAt.length >= WRONG_CODES) {
       this.blockedUntil = this.now() + BLOCK_MS;

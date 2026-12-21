@@ -30,7 +30,7 @@ async function run({ options, note, opensPage = false }: Start): Promise<void> {
   const running = opensPage ? readRunInfo(settings.home) : null;
   if (running) {
     console.log(`Hatstand is already running at ${running.url}`);
-    return openPage(await pageOf(running));
+    return openPage(pageOf(running), settings.browser);
   }
   const server = await startServer(options);
   // One mistake outside a call must not stop the agents that are working.
@@ -46,7 +46,11 @@ To open it in a browser for the first time, use this link. It works once, for 5 
   ${link}
 For a new link: pnpm server:pair
 `);
-  if (opensPage) await openPage(server.hasDevices() ? server.url : link);
+  const pageFor = async (appWindow: boolean) => {
+    if (server.hasDevices(appWindow)) return server.url;
+    return appWindow ? server.pairingLink(true) : link;
+  };
+  if (opensPage) await openPage(pageFor, settings.browser);
 }
 
 /** `prepare` reads the settings, and a wrong one stops the start with its reason. */

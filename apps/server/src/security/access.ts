@@ -32,8 +32,8 @@ export function createAccess({ devices, pairingAddress, currentDevice, onRemoved
 
   const port: DevicePort = {
     list: (): DeviceInfo[] => devices.list().map((device) => ({ ...device, current: device.id === currentDevice() })),
-    invite: (): PairingInvite => {
-      const { code, expiresAt } = codes.issue(currentDevice());
+    invite: (appWindow = false): PairingInvite => {
+      const { code, expiresAt } = codes.issue({ by: currentDevice(), appWindow });
       // After #, so a browser never sends it and it reaches no log.
       return { code, expiresAt, link: `${pairingAddress()}/pair#${code}` };
     },
@@ -49,7 +49,7 @@ export function createAccess({ devices, pairingAddress, currentDevice, onRemoved
     port,
     pair(code: string, name: string): { token: string; deviceId: string } | 'wrong' | 'blocked' {
       const result = codes.use(code);
-      return result === 'right' ? devices.add(name) : result;
+      return typeof result === 'string' ? result : devices.add(name, result.appWindow);
     },
     deviceOf(token: string | null): string | null {
       if (token === null) return null;
