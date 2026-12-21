@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, ListTree } from 'lucide-react';
 import { useState } from 'react';
+import { toggleInView } from '../lib/fold-in-view';
 import type { MenuPoint } from '../lib/task-flag';
 import type { EpicBranch, TodayItem } from '../lib/today';
 import { TaskTreeRow } from './TaskTreeRow';
@@ -45,8 +46,8 @@ export function EpicList({ client, epics, closedEpics, open, forceOpen, unfolded
     </div>
   );
   return (
-    <>
-      <button className="tree-menu-row" aria-label={`Epics of ${client}`} aria-expanded={isOpen} title={isOpen ? 'Fold the epics' : 'Show the epics'} onClick={onToggle}>
+    <div className="tree-epic-section" data-fold-section>
+      <button className="tree-menu-row tree-sticky-heading" aria-label={`Epics of ${client}`} aria-expanded={isOpen} title={isOpen ? 'Fold the epics' : 'Show the epics'} onClick={(event) => toggleInView(event, isOpen, onToggle)}>
         <ListTree size={14} />
         <span>Epics</span>
         {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -67,6 +68,6 @@ export function EpicList({ client, epics, closedEpics, open, forceOpen, unfolded
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

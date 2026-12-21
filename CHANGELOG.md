@@ -23,6 +23,7 @@ Notable changes to Hatstand are recorded here. The format follows [Keep a Change
 - Files of code in **Documents** show their colors.
 - **Default model** for a client, in its Agent step, and **Model** for a task. With neither, the agent uses the model of its account or its own default.
 - `pnpm hatstand` opens Hatstand in a window with no tabs when there is a browser based on Chromium. `HATSTAND_BROWSER=default` keeps the tab.
+- The client and the guide of the tasks you see stay at the top of the sidebar while you scroll.
 - Hatstand has an icon, in the tab of the browser and in the desktop app.
 - The server and its commands read their settings from `.env.local`, so `pnpm server:token`, `server:pair` and `server:devices` find the server that `pnpm hatstand` started. When there is none, they say where they looked.
 

@@ -385,20 +385,55 @@ code {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  isolation: isolate;
+  /* What gets the focus stops below the headings that stick, and not behind them. */
+  scroll-padding-top: 66px;
 }
 
+/* The client stays at the top while its tasks scroll, and the next client pushes it away. Its background is solid, because the tasks pass behind. */
 .tree-client-row {
+  position: sticky;
+  z-index: 2;
+  top: 0;
   display: flex;
   align-items: center;
+  min-height: 36px;
   border-radius: 8px;
+  background: var(--sidebar);
+  container-type: scroll-state;
 }
 
 .tree-client-row:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, var(--sidebar));
 }
 
 .tree-client-row[aria-current='page'] {
-  background: color-mix(in srgb, var(--client) 26%, transparent);
+  background: color-mix(in srgb, var(--client) 26%, var(--sidebar));
+}
+
+/* The heading of a group of tasks, such as its guide, stays under its client. */
+.tree-sticky-heading {
+  position: sticky;
+  z-index: 1;
+  top: 35px;
+  background: var(--sidebar);
+}
+
+/* While it sticks, the client takes its own color. A browser without this query keeps the plain row. */
+.tree-client-row::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 0 0 8px 8px;
+  content: '';
+  pointer-events: none;
+}
+
+@container scroll-state(stuck: top) {
+  .tree-client-row::before {
+    background: color-mix(in srgb, var(--client) 32%, var(--sidebar));
+    box-shadow: inset 3px 0 var(--client);
+  }
 }
 
 .tree-toggle,
@@ -5127,6 +5162,14 @@ html input[type='radio'] {
 .tree-menu-row[aria-current='page'] {
   background: color-mix(in srgb, var(--client) 18%, transparent);
   color: inherit;
+}
+
+.tree-menu-row.tree-sticky-heading {
+  background: var(--sidebar);
+}
+
+.tree-menu-row.tree-sticky-heading:hover {
+  background: color-mix(in srgb, var(--client) 18%, var(--sidebar));
 }
 
 .tree-menu-row .board-count {

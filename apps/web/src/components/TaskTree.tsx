@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { toggleInView } from '../lib/fold-in-view';
 import type { MenuPoint } from '../lib/task-flag';
 import { groupByGuide, nestSubtasks, type GuideOrder, type TodayItem } from '../lib/today';
 import { TaskTreeRow } from './TaskTreeRow';
@@ -34,9 +35,9 @@ export function TaskTree({ label, items, guideOrder, selectedTaskId, closed, for
         const open = forceOpen || !closed.includes(key);
         const addLabel = group.playbookId ? `New task with ${group.name}` : 'New task with no guide';
         return (
-          <div key={group.key} className="task-tree-guide" role="group" aria-label={`${group.name} in ${label}`}>
-            <div className="task-tree-guide-line" data-motion-key={`guide:${key}`}>
-              <button className="task-tree-guide-name" aria-expanded={open} title={open ? 'Fold this guide' : 'Show the tasks of this guide'} onClick={() => onToggle(key)}>
+          <div key={group.key} className="task-tree-guide" role="group" aria-label={`${group.name} in ${label}`} data-fold-section>
+            <div className="task-tree-guide-line tree-sticky-heading" data-motion-key={`guide:${key}`} data-motion-sticky>
+              <button className="task-tree-guide-name" aria-expanded={open} title={open ? 'Fold this guide' : 'Show the tasks of this guide'} onClick={(event) => toggleInView(event, open, () => onToggle(key))}>
                 {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 <span>{group.name}</span>
                 <span className="task-tree-count">{group.items.length}</span>
