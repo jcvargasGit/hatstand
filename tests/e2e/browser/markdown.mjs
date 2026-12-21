@@ -24,9 +24,12 @@ const shot = async (name) => {
   if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
 };
 const failures = [];
+// Mermaid cleans the text of a diagram in a document where nothing runs. Chrome 158 reports the handlers it finds there too. Other versions do not.
+const reportsInertHandlers = page.context().browser().version().startsWith('158.');
+const isInertHandler = (text) => reportsInertHandlers && text.startsWith('Executing inline event handler violates');
 page.on('pageerror', (error) => failures.push(`page error: ${error.message}`));
 page.on('console', (message) => {
-  if (message.type() === 'error') failures.push(`console: ${message.text()}`);
+  if (message.type() === 'error' && !isInertHandler(message.text())) failures.push(`console: ${message.text()}`);
 });
 
 const isDrawn = (image) => image.evaluate((element) => element.complete && element.naturalWidth > 0);
@@ -52,6 +55,7 @@ try {
   await diagrams.nth(1).waitFor();
   assert.ok(await isDrawn(diagrams.nth(0)), 'the diagram is drawn');
   assert.ok(await isDrawn(diagrams.nth(1)), 'a hostile diagram is only a drawing');
+  assert.doesNotMatch(decodeURIComponent(await diagrams.nth(1).getAttribute('src')), /<[^>]*\sonerror|javascript:/i, 'and keeps no code');
   await report.getByText('This diagram could not be drawn.').waitFor();
   assert.equal(await page.evaluate(() => window.hacked), undefined, 'nothing in a diagram runs');
   const lightSource = await diagrams.nth(0).getAttribute('src');
