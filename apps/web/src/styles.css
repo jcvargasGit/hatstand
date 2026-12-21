@@ -5700,9 +5700,10 @@ button.quiet.improve-description.is-ready {
   overflow-y: auto;
 }
 
+/* It never gets smaller than its toolbar and some lines to write in. When it does not fit, the whole panel scrolls. */
 .agent-work .terminal-note {
-  flex: 1 1 11rem;
-  min-height: 9rem;
+  flex: 1 0 auto;
+  min-height: 11rem;
 }
 
 .agent-work .terminal-note.is-closed {
@@ -5711,6 +5712,7 @@ button.quiet.improve-description.is-ready {
 }
 
 .agent-work .terminal-note .panel-section-body {
+  flex-shrink: 0;
   overflow: visible;
 }
 
@@ -5955,8 +5957,7 @@ button.icon-button {
 }
 
 .terminal-note-editor {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   border-color: var(--line);
   font-size: 0.86rem;
 }
@@ -5966,7 +5967,7 @@ button.icon-button {
 }
 
 .terminal-note-editor .markdown-field-editor {
-  flex: 1;
+  flex: 1 0 4.5rem;
   min-height: 0;
 }
 

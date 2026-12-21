@@ -44,3 +44,4 @@ Notable changes to Hatstand are recorded here. The format follows [Keep a Change
 - Shift+Enter added a line in the terminal and also moved the task to Working, as if you had answered the agent.
 - With Ctrl+Shift, the shortcuts with a number or a comma did nothing.
 - A link in a Markdown editor was dark blue, which could not be read on a dark background.
+- In a small window, the note beside the terminal had no room to write under its toolbar.
