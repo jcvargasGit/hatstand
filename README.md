@@ -41,7 +41,7 @@ pnpm install
 pnpm hatstand
 ```
 
-It starts the server and opens Hatstand in your browser. Linux needs a few more packages. To have it in a window of its own, or to use it from another computer, see [Getting started](docs/getting-started.md).
+It starts the server and opens Hatstand in a window with no tabs, or in your browser. Linux needs a few more packages. To have the window of Electron, or to use it from another computer, see [Getting started](docs/getting-started.md).
 
 ## Your data stays yours
 

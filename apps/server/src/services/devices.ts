@@ -6,7 +6,7 @@ export type DeviceService = Pick<HatstandApi, 'listDevices' | 'createPairingCode
 /** The devices that can use the server. */
 export type DevicePort = {
   list(): DeviceInfo[];
-  invite(): PairingInvite;
+  invite(appWindow?: boolean): PairingInvite;
   remove(deviceId: string): void;
 };
 
@@ -19,7 +19,7 @@ export const NO_DEVICES: DevicePort = { list: noServer, invite: noServer, remove
 export function createDeviceService(devices: DevicePort): DeviceService {
   return {
     listDevices: async () => devices.list(),
-    createPairingCode: async () => devices.invite(),
+    createPairingCode: async (appWindow) => devices.invite(appWindow),
     removeDevice: async (deviceId) => devices.remove(deviceId),
   };
 }

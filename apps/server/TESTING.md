@@ -1,6 +1,6 @@
 # Test the server by hand
 
-Commands to copy, in order. They use `~/.hatstand-server-dev`, a folder that only the server uses. `apps/server/test/testing-guide.test.ts` runs every command of this file against a throwaway server, so none of them is out of date.
+Commands to copy, in order. They use `~/.hatstand-server-dev`, a folder that only the server uses, unless `.env.local` names another one. If yours names your real data, run `export HATSTAND_HOME=~/.hatstand-server-dev` first in both terminals. `apps/server/test/testing-guide.test.ts` runs every command of this file against a throwaway server, so none of them is out of date.
 
 ## Start it
 

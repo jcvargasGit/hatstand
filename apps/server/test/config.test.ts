@@ -16,7 +16,7 @@ const read = (env: NodeJS.ProcessEnv = {}) => readSettings(env, user);
 
 describe('the settings of the server', () => {
   it('work with none written', () => {
-    expect(read()).toEqual({ home: join(user, '.hatstand-server-dev'), host: '127.0.0.1', port: 4317, origins: [], safeMode: true, keyFile: null, realData: false });
+    expect(read()).toEqual({ home: join(user, '.hatstand-server-dev'), host: '127.0.0.1', port: 4317, origins: [], safeMode: true, keyFile: null, realData: false, browser: 'automatic' });
   });
 
   it('are read from the environment', () => {
@@ -35,6 +35,8 @@ describe('the settings of the server', () => {
     ['listening to other computers with no https address', { HATSTAND_HOST: '0.0.0.0' }, /HATSTAND_ORIGINS/],
     ['listening to other computers with only local addresses', { HATSTAND_HOST: '0.0.0.0', HATSTAND_ORIGINS: 'http://localhost:5173' }, /HATSTAND_ORIGINS/],
     ['a folder that is not a full path', { HATSTAND_HOME: 'data' }, /full path/],
+    ['a browser that is not there', { HATSTAND_BROWSER: '/no/such/browser' }, /HATSTAND_BROWSER/],
+    ['a browser that is not a full path', { HATSTAND_BROWSER: 'chrome' }, /full path/],
     ['a key file inside the data', { HATSTAND_HOME: '~/data', HATSTAND_KEY_FILE: '~/data/key' }, /inside the data folder/],
   ])('stop the start with %s', (_name, env, reason) => {
     expect(() => read(env)).toThrow(reason);

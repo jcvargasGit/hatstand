@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { expandUserPath } from './core/paths';
 
+/** Where "pnpm hatstand" opens the page: a window of its own if there is a browser for it, a tab of the default browser, or a window of the browser at this path. */
+export type BrowserChoice = 'automatic' | 'default' | (string & {});
+
 export type Settings = {
   home: string;
   host: string;
@@ -14,6 +17,7 @@ export type Settings = {
   keyFile: string | null;
   /** The folder is the one of the app the person works in, which needs a checked copy first. */
   realData: boolean;
+  browser: BrowserChoice;
 };
 
 export const DEFAULT_HOME = '.hatstand-server-dev';
@@ -89,6 +93,14 @@ function readSwitch(name: string, value: string | undefined, fallback: boolean):
   return value === 'on';
 }
 
+function readBrowser(value: string | undefined, userHome: string): BrowserChoice {
+  if (!value) return 'automatic';
+  if (value === 'default') return value;
+  const path = readPath('HATSTAND_BROWSER', value, userHome);
+  if (!existsSync(path)) throw new Error(`HATSTAND_BROWSER is ${path}, which does not exist. Write the full path of a browser, or default.`);
+  return path;
+}
+
 const isRealFolder = (home: string, userHome: string) => isInside(followLinks(home), followLinks(join(userHome, '.hatstand')));
 
 export function readSettings(env: NodeJS.ProcessEnv, userHome: string): Settings {
@@ -101,5 +113,5 @@ export function readSettings(env: NodeJS.ProcessEnv, userHome: string): Settings
   }
   const keyFile = env.HATSTAND_KEY_FILE ? readPath('HATSTAND_KEY_FILE', env.HATSTAND_KEY_FILE, userHome) : null;
   if (keyFile && isInside(followLinks(keyFile), followLinks(home))) throw new Error('HATSTAND_KEY_FILE is inside the data folder. Keep it in another place, so a copy of the data does not open the keys.');
-  return { home, host, port: readPort(env.HATSTAND_PORT), origins, safeMode: readSwitch('HATSTAND_SAFE_MODE', env.HATSTAND_SAFE_MODE, true), keyFile, realData };
+  return { home, host, port: readPort(env.HATSTAND_PORT), origins, safeMode: readSwitch('HATSTAND_SAFE_MODE', env.HATSTAND_SAFE_MODE, true), keyFile, realData, browser: readBrowser(env.HATSTAND_BROWSER, userHome) };
 }

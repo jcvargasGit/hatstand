@@ -17,6 +17,12 @@ function items(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[data-motion-key]')];
 }
 
+/** A heading that sticks moves with the scroll, so its place is the one of the section it opens. */
+function topOf(element: HTMLElement): number {
+  const placed = element.dataset.motionSticky === undefined ? element : (element.parentElement ?? element);
+  return placed.getBoundingClientRect().top;
+}
+
 function markArrived(element: HTMLElement): void {
   element.classList.remove(ARRIVED_CLASS);
   // Reading the size restarts the animation when the same row arrives twice in a row.
@@ -48,7 +54,7 @@ export function useListMotion(container: RefObject<HTMLElement | null>, quietKey
       const now = new Map<string, Place>();
       for (const element of items(root)) {
         const key = element.dataset.motionKey ?? '';
-        const place = { top: element.getBoundingClientRect().top - origin, group: element.dataset.motionGroup };
+        const place = { top: topOf(element) - origin, group: element.dataset.motionGroup };
         now.set(key, place);
         if (!animate || !before) continue;
         const was = before.get(key);

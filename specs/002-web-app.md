@@ -226,6 +226,18 @@ The preload gives `window.hatstandShell`, and no longer `window.hatstand`. The s
 
 If the server is not running, the window says so, shows the command and has “Try again”. It does not start the server.
 
+## The window of `pnpm hatstand`
+
+Among other tabs, Hatstand is hard to find. These were the options to see it as an application:
+
+| Option | For | Against |
+| --- | --- | --- |
+| **A browser with `--app=<address>`** (chosen) | Nothing to install, and `pnpm hatstand` opens it | Only browsers based on Chromium. The others use a tab |
+| Installing the web app from the browser | An icon of its own. A local address needs no HTTPS | Each person installs it by hand, which is one more step to test a change |
+| The Electron window | Its own icon and shortcuts | Another program to build, install and update |
+
+Each browser keeps its own access, so the window is paired apart from the default browser. The server marks that device, and gives the link that pairs only when no marked device exists.
+
 ## Later: phones and tablets
 
 Not part of this version. Nothing in it should make this harder. They will be changes to the same screens, never a second version of them.
@@ -269,3 +281,4 @@ When notifications with the app closed arrive, they should say only “A session
 | W-I | The connection clears fields by name, and not every `undefined` | Team |
 | W-J | Notifications are off in a browser until you turn them on, and on in Electron | Team |
 | W-K | The Terminal tab is always open, and offers to start the session | Team |
+| W-L | `pnpm hatstand` opens a window with no tabs, and nothing is installed | Person |

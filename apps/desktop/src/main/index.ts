@@ -17,6 +17,9 @@ if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 // What the window remembers, such as its access to the server, goes with the data folder when there is one.
 if (process.env.HATSTAND_HOME) app.setPath('userData', join(resolve(process.env.HATSTAND_HOME), 'electron'));
 
+/** The installed app has its icon already. */
+const icon = app.isPackaged ? undefined : join(__dirname, '../../build/icon.png');
+
 let mainWindow: BrowserWindow | null = null;
 
 const optionsOf = (kind: WindowKind) =>
@@ -25,6 +28,7 @@ const optionsOf = (kind: WindowKind) =>
     title: kind === 'new-task' ? 'New task' : app.isPackaged ? 'Hatstand' : 'Hatstand (development)',
     preload: join(__dirname, '../preload/index.js'),
     headless,
+    icon,
     dark: nativeTheme.shouldUseDarkColors,
   });
 
@@ -104,6 +108,7 @@ function answerThePage(origin: string): void {
 
 function start(): void {
   const origin = serverOrigin(process.env);
+  if (icon && !headless) app.dock?.setIcon(icon);
   session.defaultSession.setPermissionRequestHandler((_contents, permission, answer, { requestingUrl }) => answer(ALLOWED_PERMISSIONS.has(permission) && isOfServer(requestingUrl, origin)));
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => ALLOWED_PERMISSIONS.has(permission) && isOfServer(requestingOrigin, origin));
   app.on('web-contents-created', (_event, contents) => protect(contents, origin));

@@ -214,7 +214,7 @@ export const methods = defineMethods({
 
   // Devices that can use the server
   listDevices: read(),
-  createPairingCode: write(),
+  createPairingCode: write(arg('appWindow', z.boolean().optional())),
   removeDevice: write(arg('deviceId', uuid)),
 });
 

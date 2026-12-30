@@ -287,7 +287,7 @@ These do not exist today. They bring the total to 136.
 | `keyProtection` | 4B | None | Yes | `{ protection, open, canUseKeychain, reason? }`. `protection` is null before the first key. |
 | `unlockKeys` | 4B | `passphrase`: text 1–1,000 | No | Nothing. Never log the body. |
 | `chooseKeyProtection` | 4B | `protection`: `keychain`, `passphrase` or `key-file`<br>`passphrase`: text 1–1,000, optional. The server asks for 12 or more | No | Nothing. Never log the body. |
-| `listDevices` | 2 | None | Yes | `[{ id, name, createdAt, lastUsedAt, current }]`. Never a token. |
-| `createPairingCode` | 2 | None | No | `{ code, link, expiresAt }`. |
+| `listDevices` | 2 | None | Yes | `[{ id, name, createdAt, lastUsedAt, current, appWindow? }]`. Never a token. |
+| `createPairingCode` | 2 | `appWindow`: yes or no, optional. Yes for the window that `pnpm hatstand` opens | No | `{ code, link, expiresAt }`. |
 | `removeDevice` | 2 | `deviceId`: UUID | No | Nothing. Closes the connections of that device at once. |
 | `computerFeatures` | 6 | None | Yes | `{ platform, keychain, desktopSession, editor, agents, git, safeMode }`. What is missing has the reason. |

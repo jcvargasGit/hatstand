@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { writePrivateFile } from '../core/store';
 
-const deviceSchema = z.object({ id: z.uuid(), name: z.string(), tokenHash: z.string().regex(/^[0-9a-f]{64}$/), createdAt: z.string(), lastUsedAt: z.string() });
+const deviceSchema = z.object({ id: z.uuid(), name: z.string(), tokenHash: z.string().regex(/^[0-9a-f]{64}$/), createdAt: z.string(), lastUsedAt: z.string(), appWindow: z.boolean().optional() });
 const devicesFileSchema = z.object({ devices: z.array(deviceSchema) });
 export type Device = z.infer<typeof deviceSchema>;
 
@@ -31,10 +31,11 @@ export class Devices {
     return this.devices.map(({ tokenHash: _secret, ...device }) => device);
   }
 
-  add(name: string): { token: string; deviceId: string } {
+  /** `appWindow` marks the window that "pnpm hatstand" opens. */
+  add(name: string, appWindow = false): { token: string; deviceId: string } {
     const token = newToken();
     const at = this.at();
-    const device: Device = { id: randomUUID(), name, tokenHash: hashOf(token), createdAt: at, lastUsedAt: at };
+    const device: Device = { id: randomUUID(), name, tokenHash: hashOf(token), createdAt: at, lastUsedAt: at, ...(appWindow ? { appWindow } : {}) };
     this.save([...this.devices, device]);
     return { token, deviceId: device.id };
   }

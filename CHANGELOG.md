@@ -22,6 +22,10 @@ Notable changes to Hatstand are recorded here. The format follows [Keep a Change
 - Markdown shows tables, checklists, crossed-out text, footnotes, code with colors and **Mermaid diagrams**, in every preview and in the text fields. A table or a diagram in a text field turns into its Markdown when you enter it. The toolbar has buttons for crossed-out text, a quote, a code block, a table and a diagram, and a code block has **Copy code**.
 - Files of code in **Documents** show their colors.
 - **Default model** for a client, in its Agent step, and **Model** for a task. With neither, the agent uses the model of its account or its own default.
+- `pnpm hatstand` opens Hatstand in a window with no tabs when there is a browser based on Chromium. `HATSTAND_BROWSER=default` keeps the tab.
+- The client and the guide of the tasks you see stay at the top of the sidebar while you scroll.
+- Hatstand has an icon, in the tab of the browser and in the desktop app.
+- The server and its commands read their settings from `.env.local`, so `pnpm server:token`, `server:pair` and `server:devices` find the server that `pnpm hatstand` started. When there is none, they say where they looked.
 
 ### Changed
 

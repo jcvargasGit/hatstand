@@ -10,6 +10,8 @@ Press **⌘K** (Ctrl+Shift+K elsewhere) to search tasks, notes, clients, reposit
 
 In the terminal, **Shift+Enter** adds a new line, **⌘←** and **⌘→** move to the start and end of the line, **⌘⌫** deletes to the start of the line, and web links open with a click.
 
+While you scroll the sidebar, the client stays at the top in its color, with the guide or **Epics** of the tasks you see under it, until the next client takes its place.
+
 Drag clients in the sidebar to put them in the order you want, or press Alt with the up and down arrows on a client's name.
 
 Drag the right edge of the sidebar to make it wider or narrower. With the keyboard, move to the edge with Tab and use the left and right arrows. Double-click the edge for the usual width. Hatstand remembers the width.

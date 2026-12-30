@@ -173,7 +173,7 @@ export type SearchResult =
 export type SearchReport = { results: SearchResult[]; partial: boolean };
 
 /** A browser, or another program, that can use the server. */
-export type DeviceInfo = { id: string; name: string; createdAt: string; lastUsedAt: string; current: boolean };
+export type DeviceInfo = { id: string; name: string; createdAt: string; lastUsedAt: string; current: boolean; appWindow?: boolean };
 export type PairingInvite = { code: string; link: string; expiresAt: string };
 
 /**
@@ -395,7 +395,8 @@ export type HatstandApi = {
   /** What the computer of the server has, and why something is missing. */
   computerFeatures(): Promise<ComputerFeatures>;
   listDevices(): Promise<DeviceInfo[]>;
-  createPairingCode(): Promise<PairingInvite>;
+  /** `appWindow` is for the window that "pnpm hatstand" opens, which is paired apart from the default browser. */
+  createPairingCode(appWindow?: boolean): Promise<PairingInvite>;
   /** The device loses its access at once, also the connections it has open. */
   removeDevice(deviceId: string): Promise<void>;
 };

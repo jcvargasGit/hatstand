@@ -72,7 +72,7 @@ describe('the command that also opens the page', () => {
       writeFileSync(join(bin, name), `#!/bin/sh\necho "$1" >> "${opened}"\nexit ${exitCode}\n`);
       chmodSync(join(bin, name), 0o755);
     }
-    env = { ...env, PATH: `${bin}:${env.PATH}`, DISPLAY: ':0' };
+    env = { ...env, PATH: `${bin}:${env.PATH}`, DISPLAY: ':0', HATSTAND_BROWSER: 'default' };
     return () => (existsSync(opened) ? readFileSync(opened, 'utf8').trim().split('\n') : []);
   };
   const open = async () => {
@@ -109,5 +109,52 @@ describe('the command that also opens the page', () => {
     const server = await open();
     await expect.poll(server.output, { timeout: 10_000 }).toContain('Open this address yourself:');
     expect((await fetch(`${server.url}/docs`)).status).toBe(200);
+  }, 30_000);
+
+  /** A browser with windows of its own, which writes what it was asked to open. */
+  const withAppBrowser = (exitCode = 0) => {
+    const browser = join(home.folder('bin'), 'app-browser');
+    const asked = join(home.folder('opened'), 'windows');
+    writeFileSync(browser, `#!/bin/sh\necho "$*" >> "${asked}"\nexit ${exitCode}\n`);
+    chmodSync(browser, 0o755);
+    env = { ...env, HATSTAND_BROWSER: browser };
+    return () => (existsSync(asked) ? readFileSync(asked, 'utf8').trim().split('\n') : []);
+  };
+  const pair = (server: ServerProcess, link: string) =>
+    fetch(`${server.url}/api/auth/pair`, { method: 'POST', headers: { 'content-type': 'application/json', origin: server.url }, body: JSON.stringify({ code: new URL(link).hash.slice(1), name: 'Browser' }) });
+
+  it('opens a window of its own, which gets a link that pairs it also when the default browser was paired before', async () => {
+    const pages = withBrowser();
+    const windows = withAppBrowser();
+    const server = await open();
+    await expect.poll(windows, { timeout: 10_000 }).toHaveLength(1);
+    expect(windows()[0]).toMatch(/^--app=http:\/\/127\.0\.0\.1:\d+\/pair#/);
+
+    const printed = server.output().match(/http\S+\/pair#\S+/)?.[0] ?? '';
+    expect((await pair(server, printed)).status).toBe(200);
+    expect(await (await open()).exit).toBe(0);
+    const link = windows()[1]?.replace('--app=', '') ?? '';
+    expect(link).toContain('/pair#');
+
+    expect((await pair(server, link)).status).toBe(200);
+    expect(await (await open()).exit).toBe(0);
+    expect(windows()[2]).toBe(`--app=${server.url}`);
+
+    server.child.kill('SIGTERM');
+    await server.exit;
+    const restarted = await open();
+    await expect.poll(windows, { timeout: 10_000 }).toHaveLength(4);
+    expect(windows()[3]).toBe(`--app=${restarted.url}`);
+    expect(pages()).toEqual([]);
+  }, 60_000);
+
+  it('uses the default browser when the window does not open', async () => {
+    const pages = withBrowser();
+    const windows = withAppBrowser(1);
+    const server = await open();
+    await expect.poll(pages, { timeout: 10_000 }).toHaveLength(1);
+    expect(windows()).toHaveLength(1);
+    expect(server.output()).toContain(pages()[0]);
+    expect(server.output()).toContain('Trying the default browser');
   }, 30_000);
 });
